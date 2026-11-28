@@ -210,7 +210,7 @@ class _AiCounterScreenState extends ConsumerState<AiCounterScreen> {
             _buildSummaryRow('Pace', reps > 0 ? '${(durationSec / reps).toStringAsFixed(1)}s / rep' : '--', AppColors.textSecondary),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Result submitted as AI Verified count to your district leaderboard.',
+              'Result submitted as AI Verified count to your leaderboard.',
               style: AppTypography.bodySmall,
             ),
           ],

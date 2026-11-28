@@ -269,7 +269,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Expanded(
                   child: StatCard(
                     icon: AppIcons.arena,
-                    label: 'DISTRICT RANK',
+                    label: 'TERRITORY RANK',
                     value: myRank != null ? '#${myRank.rank}' : '--',
                     iconColor: AppColors.primary,
                     sublabel: district,
@@ -418,8 +418,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               isUnlocked: (myRank?.bestReps ?? 0) >= 50,
             ),
             _buildAchievementTile(
-              title: 'District Elite',
-              description: 'Climb into the top 10 on your district leaderboard',
+              title: 'Territory Elite',
+              description: 'Climb into the top 10 on your local leaderboard',
               icon: AppIcons.arena,
               isUnlocked: myRank != null && myRank.rank <= 10,
             ),

@@ -232,8 +232,8 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
     final user = ref.watch(authNotifierProvider).user;
     final displayName = user?.displayName ?? 'Athlete';
     final userArea = user?.area;
-    final userDistrict = user?.district;
-    final userState = user?.state ?? 'Tamil Nadu';
+    final userDistrict = user?.region ?? user?.district;
+    final userState = user?.countryCode ?? user?.state ?? 'Global';
 
     return Scaffold(
       backgroundColor: AppColors.bgMain,
@@ -400,7 +400,7 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
                   const SizedBox(height: AppSpacing.md),
                   StatCard(
                     icon: AppIcons.award,
-                    label: 'ACTIVE DISTRICT COMPETITORS',
+                    label: 'ACTIVE TERRITORY COMPETITORS',
                     value: '${stats.activeCompetitorsCount}',
                     sublabel: 'Submitted verified attempts',
                     iconColor: AppColors.gold,

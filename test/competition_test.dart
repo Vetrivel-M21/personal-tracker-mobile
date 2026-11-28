@@ -1,97 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:personal_tracker_mobile/core/constants/tamil_nadu_locations.dart';
-import 'package:personal_tracker_mobile/core/theme/app_theme.dart';
 import 'package:personal_tracker_mobile/data/models/competition_models.dart';
+import 'package:personal_tracker_mobile/data/models/user_model.dart';
 import 'package:personal_tracker_mobile/features/competition/screens/leaderboard_screen.dart';
 import 'package:personal_tracker_mobile/features/competition/screens/submit_attempt_screen.dart';
 import 'package:personal_tracker_mobile/features/onboarding/screens/location_setup_screen.dart';
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
   Widget buildTestableWidget(Widget child) {
     return ProviderScope(
       child: MaterialApp(
-        theme: AppTheme.darkTheme,
         home: child,
       ),
     );
   }
 
-  group('TamilNaduLocations Constants', () {
-    test('Contains all 38 administrative districts and default state', () {
-      expect(TamilNaduLocations.defaultState, equals('Tamil Nadu'));
-      expect(TamilNaduLocations.districts.length, equals(38));
-      expect(TamilNaduLocations.districts, contains('Chennai'));
-      expect(TamilNaduLocations.districts, contains('Coimbatore'));
-      expect(TamilNaduLocations.districts, contains('Madurai'));
+  group('Global Location & Competition Models', () {
+    test('UserModel parses global location fields and legacy read-only fields', () {
+      final json = {
+        'id': 'u1',
+        'display_name': 'Alex',
+        'xp': 1200,
+        'level': 4,
+        'xp_into_level': 200,
+        'xp_for_next_level': 500,
+        'has_password': true,
+        'profile_private': false,
+        'hide_habits': false,
+        'country_code': 'DE',
+        'region': 'Bavaria',
+        'city': 'Munich',
+        'location_visible': false,
+        'referral_code': 'ALEX99',
+        'is_admin': false,
+        'created_at': '2026-01-01T00:00:00Z',
+      };
+
+      final user = UserModel.fromJson(json);
+      expect(user.countryCode, equals('DE'));
+      expect(user.region, equals('Bavaria'));
+      expect(user.city, equals('Munich'));
+      expect(user.locationVisible, isFalse);
+      expect(user.locationDisplay, equals('Munich, Bavaria, DE'));
     });
 
-    test('Provides popular areas for high-density districts', () {
-      final chennaiAreas = TamilNaduLocations.getAreasForDistrict('Chennai');
-      expect(chennaiAreas, contains('Adyar'));
-      expect(chennaiAreas, contains('Anna Nagar'));
-      expect(chennaiAreas, contains('Velachery'));
-
-      final fallbackAreas = TamilNaduLocations.getAreasForDistrict('UnknownDistrict');
-      expect(fallbackAreas, isNotEmpty);
-    });
-  });
-
-  group('Competition Models Serialization', () {
     test('AttemptModel correctly parses JSON and status getters work', () {
       final json = {
-        'id': 'att_123',
-        'user_id': 'usr_456',
+        'id': 'att_1',
+        'user_id': 'usr_1',
         'exercise': 'pushup',
-        'reps': 50,
+        'reps': 45,
         'proof_type': 'video',
-        'video_url': 'https://youtube.com/shorts/sample',
-        'status': 'pending',
-        'created_at': '2026-02-01T10:00:00Z',
+        'video_url': 'https://youtube.com/shorts/123',
+        'status': 'verified',
+        'created_at': '2026-04-12T10:00:00Z',
       };
 
       final attempt = AttemptModel.fromJson(json);
-      expect(attempt.id, equals('att_123'));
+      expect(attempt.id, equals('att_1'));
       expect(attempt.exercise, equals('pushup'));
-      expect(attempt.reps, equals(50));
-      expect(attempt.isPending, isTrue);
-      expect(attempt.isVerified, isFalse);
+      expect(attempt.reps, equals(45));
+      expect(attempt.isVerified, isTrue);
+      expect(attempt.isPending, isFalse);
       expect(attempt.isRejected, isFalse);
-      expect(attempt.videoUrl, equals('https://youtube.com/shorts/sample'));
     });
 
-    test('LeaderboardEntryModel parses JSON and formats location label', () {
+    test('LeaderboardEntryModel parses global location and formats locationLabel', () {
       final json = {
         'rank': 1,
-        'user_id': 'usr_hero',
-        'display_name': 'Iron Pushup Champ',
-        'username': 'iron_champ',
-        'area': 'Adyar',
-        'district': 'Chennai',
-        'state': 'Tamil Nadu',
-        'best_reps': 85,
+        'user_id': 'usr_1',
+        'display_name': 'Ravi Kumar',
+        'username': 'ravi_fit',
+        'country_code': 'CA',
+        'region': 'Ontario',
+        'city': 'Toronto',
+        'best_reps': 72,
       };
 
       final entry = LeaderboardEntryModel.fromJson(json);
       expect(entry.rank, equals(1));
-      expect(entry.displayName, equals('Iron Pushup Champ'));
-      expect(entry.bestReps, equals(85));
-      expect(entry.locationLabel, equals('Adyar, Chennai, Tamil Nadu'));
+      expect(entry.displayName, equals('Ravi Kumar'));
+      expect(entry.bestReps, equals(72));
+      expect(entry.locationLabel, equals('Toronto, Ontario, CA'));
     });
 
     test('LeaderboardResponseModel parses entries and caller myRank', () {
       final json = {
         'exercise': 'pushup',
-        'scope': 'district',
-        'period': 'all_time',
+        'scope': 'global',
+        'period': 'week',
         'total': 1,
-        'limit': 20,
+        'page': 1,
+        'page_size': 50,
+        'limit': 50,
         'offset': 0,
         'entries': [
           {
@@ -99,7 +101,9 @@ void main() {
             'user_id': 'usr_1',
             'display_name': 'Athlete A',
             'username': 'ath_a',
-            'district': 'Chennai',
+            'country_code': 'US',
+            'region': 'California',
+            'city': 'San Francisco',
             'best_reps': 70,
           }
         ],
@@ -108,13 +112,17 @@ void main() {
           'user_id': 'usr_1',
           'display_name': 'Athlete A',
           'username': 'ath_a',
-          'district': 'Chennai',
+          'country_code': 'US',
+          'region': 'California',
+          'city': 'San Francisco',
           'best_reps': 70,
         }
       };
 
       final resp = LeaderboardResponseModel.fromJson(json);
       expect(resp.exercise, equals('pushup'));
+      expect(resp.scope, equals('global'));
+      expect(resp.period, equals('week'));
       expect(resp.total, equals(1));
       expect(resp.entries.length, equals(1));
       expect(resp.myRank, isNotNull);
@@ -123,7 +131,7 @@ void main() {
   });
 
   group('Phase 4 Screen Layout and Responsive Tests (360px)', () {
-    testWidgets('LocationSetupScreen renders without overflow at 360px width',
+    testWidgets('LocationSetupScreen renders skippable global form without defaults or overflow',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -138,13 +146,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('SET YOUR TERRITORY'), findsOneWidget);
-      expect(find.text('COUNTRY'), findsOneWidget);
+      expect(find.text('Select Country'), findsOneWidget);
       expect(find.text('REGION / STATE'), findsOneWidget);
       expect(find.text('CITY'), findsOneWidget);
+      expect(find.text('Show my location on leaderboards'), findsOneWidget);
+      expect(find.text('Skip for now'), findsOneWidget);
       expect(find.text('ENTER ARENA'), findsOneWidget);
     });
 
-    testWidgets('LeaderboardScreen renders tabs and filters without overflow',
+    testWidgets('LeaderboardScreen shows Global default and disabled location prompt',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -161,6 +171,8 @@ void main() {
       expect(find.text('ARENA LEADERBOARD'), findsOneWidget);
       expect(find.text('PUSH-UPS'), findsOneWidget);
       expect(find.text('PULL-UPS'), findsOneWidget);
+      expect(find.text('Global'), findsOneWidget);
+      expect(find.text('Set your location to see this'), findsOneWidget);
     });
 
     testWidgets('SubmitAttemptScreen rep counter and stepper work properly',
@@ -178,19 +190,14 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('POST MAX-REP ATTEMPT'), findsOneWidget);
-
-      // Verify default reps = 25
       expect(find.text('25'), findsOneWidget);
 
-      // Tap +5 stepper
       final plus5Finder = find.text('+5');
       expect(plus5Finder, findsOneWidget);
       await tester.tap(plus5Finder);
       await tester.pump();
 
-      // Expect reps to become 30
       expect(find.text('30'), findsOneWidget);
     });
   });
 }
-

@@ -27,11 +27,18 @@ import '../../system/widgets/hunter_quest_card.dart';
 import '../../tools/screens/focus_tools_screen.dart';
 import '../../workouts/screens/workout_splits_screen.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  bool _locationPromptDismissed = false;
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
     final leaderboardState = ref.watch(leaderboardNotifierProvider);
@@ -142,6 +149,14 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
+
+              // One-time "Set your location" card when user has no country_code
+              if (user != null &&
+                  (user.countryCode == null || user.countryCode!.isEmpty) &&
+                  !_locationPromptDismissed) ...[
+                _buildSetLocationCard(context),
+                const SizedBox(height: AppSpacing.lg),
+              ],
 
               // Daily Quest Summary
               const AppStaggeredEntrance(
@@ -268,6 +283,61 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSetLocationCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface1,
+        borderRadius: AppSpacing.roundedMd,
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.primaryMuted,
+              borderRadius: AppSpacing.roundedSm,
+            ),
+            child: const Icon(AppIcons.location, color: AppColors.primary, size: 20),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LocationSetupScreen(isModal: true),
+                  ),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Set your location',
+                    style: AppTypography.headingSmall.copyWith(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Unlock country, region & city leaderboards.',
+                    style: AppTypography.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(AppIcons.close, size: 18, color: AppColors.textMuted),
+            tooltip: 'Dismiss',
+            onPressed: () => setState(() => _locationPromptDismissed = true),
+          ),
+        ],
       ),
     );
   }

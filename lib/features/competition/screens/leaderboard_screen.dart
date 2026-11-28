@@ -12,6 +12,7 @@ import '../../../widgets/empty_state.dart';
 import '../../../widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/competition_provider.dart';
+import '../../onboarding/screens/location_setup_screen.dart';
 import 'submit_attempt_screen.dart';
 
 class LeaderboardScreen extends ConsumerWidget {
@@ -22,6 +23,7 @@ class LeaderboardScreen extends ConsumerWidget {
     final state = ref.watch(leaderboardNotifierProvider);
     final notifier = ref.read(leaderboardNotifierProvider.notifier);
     final currentUser = ref.watch(authNotifierProvider).user;
+    final hasLocation = currentUser?.hasLocation ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.bgMain,
@@ -42,7 +44,50 @@ class LeaderboardScreen extends ConsumerWidget {
         child: Column(
           children: [
             _buildExerciseToggle(state.filter.exercise, notifier),
-            _buildFilterRow(state.filter, notifier),
+            _buildFilterRow(state.filter, notifier, hasLocation),
+            if (!hasLocation)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs,
+                ),
+                child: InkWell(
+                  borderRadius: AppSpacing.roundedMd,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const LocationSetupScreen(isModal: true),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface1,
+                      borderRadius: AppSpacing.roundedMd,
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(AppIcons.location, size: 16, color: AppColors.primary),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Set your location to see this',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const Icon(AppIcons.chevronRight, size: 16, color: AppColors.textMuted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,
@@ -143,6 +188,7 @@ class LeaderboardScreen extends ConsumerWidget {
   Widget _buildFilterRow(
     LeaderboardFilter filter,
     LeaderboardNotifier notifier,
+    bool hasLocation,
   ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -154,11 +200,11 @@ class LeaderboardScreen extends ConsumerWidget {
         children: [
           _buildFilterChip('Global', 'global', filter.scope, (v) => notifier.setScope(v)),
           const SizedBox(width: AppSpacing.sm),
-          _buildFilterChip('Country', 'country', filter.scope, (v) => notifier.setScope(v)),
+          _buildFilterChip('Country', 'country', filter.scope, (v) => notifier.setScope(v), enabled: hasLocation),
           const SizedBox(width: AppSpacing.sm),
-          _buildFilterChip('Region', 'region', filter.scope, (v) => notifier.setScope(v)),
+          _buildFilterChip('Region', 'region', filter.scope, (v) => notifier.setScope(v), enabled: hasLocation),
           const SizedBox(width: AppSpacing.sm),
-          _buildFilterChip('City', 'city', filter.scope, (v) => notifier.setScope(v)),
+          _buildFilterChip('City', 'city', filter.scope, (v) => notifier.setScope(v), enabled: hasLocation),
           Container(
             height: 20,
             width: 1,
@@ -177,24 +223,30 @@ class LeaderboardScreen extends ConsumerWidget {
     String label,
     String value,
     String current,
-    ValueChanged<String> onSelect,
-  ) {
+    ValueChanged<String> onSelect, {
+    bool enabled = true,
+  }) {
     final isSelected = current == value;
     return ChoiceChip(
       label: Text(label),
       selected: isSelected,
       selectedColor: AppColors.primaryMuted,
       backgroundColor: AppColors.surface2,
+      disabledColor: AppColors.surface1,
       side: BorderSide(
         color: isSelected ? AppColors.primary : AppColors.border,
       ),
       labelStyle: AppTypography.rawChipLabel(
-        isSelected ? AppColors.primary : AppColors.textSecondary,
+        !enabled
+            ? AppColors.textMuted
+            : (isSelected ? AppColors.primary : AppColors.textSecondary),
       ),
-      onSelected: (_) {
-        HapticFeedback.selectionClick();
-        onSelect(value);
-      },
+      onSelected: enabled
+          ? (_) {
+              HapticFeedback.selectionClick();
+              onSelect(value);
+            }
+          : null,
     );
   }
 

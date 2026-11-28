@@ -48,11 +48,11 @@ class InviteLinkService {
   }) {
     final cleanCode = referralCode.trim().toUpperCase();
     final inviteUrl = buildInviteUrl(cleanCode);
-    final territory = (area != null && area.isNotEmpty) ? '$area, Tamil Nadu' : 'Tamil Nadu';
+    final territory = (area != null && area.isNotEmpty) ? area : 'the Global Arena';
 
-    return '⚔️ Join the Tamil Nadu Max-Rep Challenge!\n\n'
+    return '⚔️ Join the Aura Max-Rep Challenge!\n\n'
         'I am competing from $territory. Use my referral code "$cleanCode" '
-        'to unlock the hunter rank system, calisthenics skill tree, and represent your district.\n\n'
+        'to unlock the hunter rank system, calisthenics skill tree, and represent your city.\n\n'
         '👉 Tap to compete: $inviteUrl';
   }
 

@@ -23,20 +23,20 @@ class LocationSetupScreen extends ConsumerStatefulWidget {
 
 class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
   static const List<Map<String, String>> _countries = [
-    {'code': 'IN', 'name': 'India (IN)'},
-    {'code': 'US', 'name': 'United States (US)'},
-    {'code': 'GB', 'name': 'United Kingdom (GB)'},
-    {'code': 'CA', 'name': 'Canada (CA)'},
     {'code': 'AU', 'name': 'Australia (AU)'},
+    {'code': 'BR', 'name': 'Brazil (BR)'},
+    {'code': 'CA', 'name': 'Canada (CA)'},
     {'code': 'DE', 'name': 'Germany (DE)'},
     {'code': 'FR', 'name': 'France (FR)'},
+    {'code': 'GB', 'name': 'United Kingdom (GB)'},
+    {'code': 'IN', 'name': 'India (IN)'},
     {'code': 'JP', 'name': 'Japan (JP)'},
     {'code': 'SG', 'name': 'Singapore (SG)'},
     {'code': 'AE', 'name': 'UAE (AE)'},
-    {'code': 'BR', 'name': 'Brazil (BR)'},
+    {'code': 'US', 'name': 'United States (US)'},
   ];
 
-  late String _selectedCountryCode;
+  String? _selectedCountryCode;
   final TextEditingController _regionController = TextEditingController();
   final TextEditingController _cityController = TextEditingController();
   bool _locationVisible = true;
@@ -52,11 +52,12 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
   void initState() {
     super.initState();
     final user = ref.read(authNotifierProvider).user;
-    final initialCC = (user?.countryCode ?? 'IN').toUpperCase();
-    _selectedCountryCode =
-        _countries.any((c) => c['code'] == initialCC) ? initialCC : 'IN';
-    _regionController.text = user?.region ?? user?.state ?? '';
-    _cityController.text = user?.city ?? user?.district ?? '';
+    final initialCC = user?.countryCode?.trim().toUpperCase();
+    if (initialCC != null && _countries.any((c) => c['code'] == initialCC)) {
+      _selectedCountryCode = initialCC;
+    }
+    _regionController.text = user?.region ?? '';
+    _cityController.text = user?.city ?? '';
     _locationVisible = user?.locationVisible ?? true;
   }
 
@@ -87,7 +88,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
             );
         if (mounted) setState(() => _regionSuggestions = results);
       } catch (_) {
-        // Offline/rate-limit safe: silently keep manual input
+        // Offline/rate-limit safe: keep manual input
       }
     });
   }
@@ -110,15 +111,32 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
             );
         if (mounted) setState(() => _citySuggestions = results);
       } catch (_) {
-        // Offline/rate-limit safe: silently keep manual input
+        // Offline/rate-limit safe: keep manual input
       }
     });
   }
 
+  void _skipSetup() {
+    if (widget.isModal) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainNavShell()),
+      );
+    }
+  }
+
   Future<void> _handleSaveLocation() async {
+    final cc = _selectedCountryCode?.trim().toUpperCase();
     final region = _regionController.text.trim();
     final city = _cityController.text.trim();
 
+    if (cc == null || cc.length != 2) {
+      setState(() {
+        _errorMessage = 'Please select your country.';
+      });
+      return;
+    }
     if (region.isEmpty || city.isEmpty) {
       setState(() {
         _errorMessage = 'Please enter your region and city to join local leaderboards.';
@@ -138,7 +156,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
 
       final updatedUser = await repo.updateProfileLocation(
         displayName: displayName,
-        countryCode: _selectedCountryCode,
+        countryCode: cc,
         region: region,
         city: city,
         locationVisible: _locationVisible,
@@ -147,13 +165,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
       ref.read(authNotifierProvider.notifier).updateUser(updatedUser);
 
       if (mounted) {
-        if (widget.isModal) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const MainNavShell()),
-          );
-        }
+        _skipSetup();
       }
     } catch (e) {
       if (mounted) {
@@ -172,6 +184,16 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
       appBar: AppBar(
         title: Text('SET YOUR TERRITORY', style: AppTypography.headingMedium),
         automaticallyImplyLeading: widget.isModal,
+        actions: [
+          if (!widget.isModal)
+            TextButton(
+              onPressed: _skipSetup,
+              child: Text(
+                'Skip',
+                style: AppTypography.button.copyWith(color: AppColors.textSecondary),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -227,7 +249,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              // Country Selector
+              // Country Selector (no default)
               Text('COUNTRY', style: AppTypography.labelSmall),
               const SizedBox(height: AppSpacing.sm),
               Container(
@@ -243,6 +265,10 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedCountryCode,
+                    hint: Text(
+                      'Select Country',
+                      style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
+                    ),
                     isExpanded: true,
                     dropdownColor: AppColors.surface3,
                     items: _countries.map((c) {
@@ -274,7 +300,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
                 style: AppTypography.bodyLarge,
                 onChanged: _onRegionChanged,
                 decoration: const InputDecoration(
-                  hintText: 'e.g. Tamil Nadu, California, Ontario',
+                  hintText: 'e.g. California, Ontario, Bavaria',
                   prefixIcon: Icon(AppIcons.location, color: AppColors.primary),
                 ),
               ),
@@ -310,7 +336,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
                 style: AppTypography.bodyLarge,
                 onChanged: _onCityChanged,
                 decoration: const InputDecoration(
-                  hintText: 'e.g. Chennai, San Francisco, Toronto',
+                  hintText: 'e.g. San Francisco, Toronto, Munich',
                   prefixIcon: Icon(AppIcons.target, color: AppColors.primary),
                 ),
               ),
@@ -350,7 +376,7 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
                   value: _locationVisible,
                   activeThumbColor: AppColors.primary,
                   title: Text(
-                    'Show on local leaderboards',
+                    'Show my location on leaderboards',
                     style: AppTypography.bodyLarge.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -382,6 +408,11 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
                 icon: AppIcons.check,
                 isLoading: _isSaving,
                 onPressed: _handleSaveLocation,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SecondaryButton(
+                text: 'Skip for now',
+                onPressed: _skipSetup,
               ),
             ],
           ),

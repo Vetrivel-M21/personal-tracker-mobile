@@ -69,7 +69,7 @@ class _DesignSystemDemoScreenState extends State<DesignSystemDemoScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('தமிழ் Max-Rep சவால் (Tamil Nadu)', style: AppTypography.headingLarge),
+                    Text('தமிழ் Max-Rep சவால் (Global)', style: AppTypography.headingLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Inter + Noto Sans Tamil with tabular figures and >= 4.5:1 contrast.',
@@ -149,7 +149,7 @@ class _DesignSystemDemoScreenState extends State<DesignSystemDemoScreen> {
                       icon: AppIcons.training,
                       label: 'PUSH-UPS',
                       value: '72',
-                      sublabel: 'Chennai Rank #4',
+                      sublabel: 'Local Rank #4',
                     ),
                   ),
                   SizedBox(width: AppSpacing.md),
@@ -225,7 +225,7 @@ class _DesignSystemDemoScreenState extends State<DesignSystemDemoScreen> {
                 child: EmptyState(
                   icon: AppIcons.award,
                   title: 'No Attempts Yet',
-                  description: 'Record your first push-up set to enter the district leaderboard.',
+                  description: 'Record your first push-up set to enter the local leaderboard.',
                   buttonText: 'Record Reps',
                   onButtonPressed: () {},
                 ),

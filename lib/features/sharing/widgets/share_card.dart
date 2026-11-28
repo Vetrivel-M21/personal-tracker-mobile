@@ -24,14 +24,14 @@ class ShareCard extends StatelessWidget {
     this.rank = 'A',
     this.area,
     this.district,
-    this.state = 'Tamil Nadu',
+    this.state = 'Global',
     required this.referralCode,
     this.isAiVerified = true,
   });
 
   String get territoryText {
     final parts = [area, district, state].where((p) => p != null && p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'TAMIL NADU';
+    if (parts.isEmpty) return 'GLOBAL';
     return parts.join(' • ').toUpperCase();
   }
 
