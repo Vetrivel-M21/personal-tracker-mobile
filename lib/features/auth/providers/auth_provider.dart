@@ -134,6 +134,53 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _repository.resendVerification(username);
   }
 
+  Future<String?> requestEmailLoginOtp(String email) async {
+    lastErrorCode = null;
+    try {
+      return await _repository.requestEmailLoginOtp(email);
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      lastErrorCode = apiErr.code;
+      state = AuthState.error(apiErr.message, apiErr.code);
+      return null;
+    }
+  }
+
+  Future<bool> verifyEmailLoginOtp({
+    required String email,
+    required String code,
+  }) async {
+    state = const AuthState.loading();
+    lastErrorCode = null;
+    try {
+      final user = await _repository.verifyEmailLoginOtp(email: email, code: code);
+      state = AuthState.authenticated(user);
+      return true;
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      lastErrorCode = apiErr.code;
+      state = AuthState.error(apiErr.message, apiErr.code);
+      return false;
+    }
+  }
+
+  Future<String?> updateIdentity({
+    required String username,
+    required String displayName,
+  }) async {
+    try {
+      final updated = await _repository.updateIdentity(
+        username: username,
+        displayName: displayName,
+      );
+      state = AuthState.authenticated(updated);
+      return null;
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      return apiErr.message;
+    }
+  }
+
   Future<void> forgotPassword(String username) async {
     await _repository.forgotPassword(username);
   }

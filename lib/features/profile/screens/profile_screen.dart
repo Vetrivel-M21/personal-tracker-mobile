@@ -55,6 +55,86 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  void _showEditProfileDialog(String currentUsername, String currentDisplayName) {
+    final usernameCtrl = TextEditingController(text: currentUsername);
+    final displayNameCtrl = TextEditingController(text: currentDisplayName);
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.surface3,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppSpacing.roundedLg,
+            side: const BorderSide(color: AppColors.borderStrong),
+          ),
+          title: Text('Edit Profile', style: AppTypography.headingMedium),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: displayNameCtrl,
+                style: AppTypography.bodyMedium.copyWith(color: AppColors.textPrimary),
+                decoration: const InputDecoration(labelText: 'Display Name'),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: usernameCtrl,
+                style: AppTypography.bodyMedium.copyWith(color: AppColors.textPrimary),
+                decoration: const InputDecoration(labelText: 'Username (letters, numbers, _)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isLoading
+                  ? null
+                  : () async {
+                      final u = usernameCtrl.text.trim();
+                      final d = displayNameCtrl.text.trim();
+                      if (d.isEmpty || u.length < 3 || !RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(u)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Enter a valid display name and username (min 3 chars, letters/numbers/_)'),
+                            backgroundColor: AppColors.danger,
+                          ),
+                        );
+                        return;
+                      }
+                      setDialogState(() => isLoading = true);
+                      final err = await ref.read(authNotifierProvider.notifier).updateIdentity(
+                            username: u,
+                            displayName: d,
+                          );
+                      if (!ctx.mounted) return;
+                      setDialogState(() => isLoading = false);
+                      if (err == null) {
+                        Navigator.of(ctx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Profile updated!'),
+                            backgroundColor: AppColors.success,
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(err), backgroundColor: AppColors.danger),
+                        );
+                      }
+                    },
+              child: Text(isLoading ? 'Saving...' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showChangePasswordDialog() {
     final oldPasswordCtrl = TextEditingController();
     final newPasswordCtrl = TextEditingController();
@@ -158,7 +238,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final habitsState = ref.watch(habitsNotifierProvider);
     final streakStats = habitsState.streakStats;
 
-    final displayName = user?.displayName ?? 'Hunter';
+    final username = user?.username ?? '';
+    final displayName = (user?.displayName.isNotEmpty ?? false) ? user!.displayName : 'Hunter';
     final level = user?.level ?? 1;
     final xp = user?.xp ?? 0;
     final xpInto = user?.xpIntoLevel ?? 0;
@@ -176,6 +257,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       appBar: AppBar(
         title: Text('Hunter Profile', style: AppTypography.headingMedium),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, color: AppColors.textSecondary),
+            tooltip: 'Edit Username & Name',
+            onPressed: () => _showEditProfileDialog(username, displayName),
+          ),
           IconButton(
             icon: const Icon(AppIcons.lock, color: AppColors.textSecondary),
             tooltip: 'Change Password',
@@ -210,6 +296,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(displayName, style: AppTypography.headingLarge),
+                  if (username.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '@$username',
+                      style: AppTypography.bodySmall.copyWith(color: AppColors.primary),
+                    ),
+                  ],
                   const SizedBox(height: 2),
                   Text(locationDisplay, style: AppTypography.bodySmall),
                   const SizedBox(height: AppSpacing.md),

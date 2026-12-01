@@ -6,6 +6,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_password_screen.dart';
+import 'email_login_screen.dart';
 import 'signup_screen.dart';
 import 'verify_email_screen.dart';
 
@@ -189,6 +190,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     text: 'ENTER THE ARENA',
                     isLoading: isLoading,
                     onPressed: _handleLogin,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
+                  // Sign in with Email OTP
+                  SecondaryButton(
+                    text: 'SIGN IN WITH EMAIL (OTP)',
+                    icon: Icons.mail_outline_rounded,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const EmailLoginScreen()),
+                      );
+                    },
                   ),
                   const SizedBox(height: AppSpacing.md),
 

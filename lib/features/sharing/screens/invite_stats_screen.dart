@@ -10,6 +10,7 @@ import '../../../widgets/app_buttons.dart';
 import '../../../widgets/stat_card.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../community/screens/community_screen.dart';
+import '../../competition/providers/competition_provider.dart';
 import '../providers/referral_provider.dart';
 import '../services/invite_link_service.dart';
 import '../services/share_card_service.dart';
@@ -235,6 +236,26 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
     final userDistrict = user?.region ?? user?.district;
     final userState = user?.countryCode ?? user?.state ?? 'Global';
 
+    final attempts = ref.watch(attemptsNotifierProvider).attempts;
+    final matchingAttempts =
+        attempts.where((a) => a.exercise == _selectedExercise).toList();
+    final bestReps = matchingAttempts.isEmpty
+        ? 0
+        : matchingAttempts.map((a) => a.reps).reduce((a, b) => a > b ? a : b);
+    final hasAiVerified =
+        matchingAttempts.any((a) => a.proofType == 'ai_counter');
+    final cardRank = bestReps <= 0
+        ? 'E'
+        : bestReps >= 50
+            ? 'S'
+            : bestReps >= 30
+                ? 'A'
+                : bestReps >= 15
+                    ? 'B'
+                    : bestReps >= 5
+                        ? 'C'
+                        : 'D';
+
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       appBar: AppBar(
@@ -459,13 +480,13 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
                       child: ShareCard(
                         displayName: displayName,
                         exercise: _selectedExercise,
-                        reps: _selectedExercise == 'pushup' ? 42 : 18,
-                        rank: _selectedExercise == 'pushup' ? 'A' : 'S',
+                        reps: bestReps,
+                        rank: cardRank,
                         area: userArea,
                         district: userDistrict,
                         state: userState,
                         referralCode: code,
-                        isAiVerified: true,
+                        isAiVerified: hasAiVerified,
                       ),
                     ),
                   ),
@@ -481,7 +502,7 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
                     onPressed: () => _shareCardImage(
                       displayName: displayName,
                       referralCode: code,
-                      reps: _selectedExercise == 'pushup' ? 42 : 18,
+                      reps: bestReps,
                       area: userArea,
                       district: userDistrict,
                       state: userState,

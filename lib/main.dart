@@ -4,6 +4,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/profile_setup_screen.dart';
 import 'features/navigation/screens/main_nav_shell.dart';
 
 void main() {
@@ -41,6 +42,10 @@ class AuraApp extends ConsumerWidget {
           ),
         );
       case AuthStatus.authenticated:
+        final user = authState.user;
+        if (user != null && (user.needsProfileSetup || user.displayName.trim().isEmpty)) {
+          return const ProfileSetupScreen();
+        }
         return const MainNavShell();
       case AuthStatus.unauthenticated:
       case AuthStatus.error:
