@@ -122,6 +122,73 @@ class AuthRepository {
     }
   }
 
+  Future<String?> requestEmailLoginOtp(String email) async {
+    try {
+      final response = await apiClient.dio.post(
+        '/api/auth/email/request-otp',
+        data: {'email': email},
+      );
+      final data = response.data as Map<String, dynamic>?;
+      return data?['email_hint'] as String?;
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
+  Future<UserModel> verifyEmailLoginOtp({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final response = await apiClient.dio.post(
+        '/api/auth/email/verify-otp',
+        data: {'email': email, 'code': code},
+      );
+      final data = response.data as Map<String, dynamic>;
+      final accessToken = data['access_token'] as String?;
+      final refreshToken = data['refresh_token'] as String?;
+      if (accessToken != null && refreshToken != null) {
+        await storage.saveTokens(accessToken: accessToken, refreshToken: refreshToken);
+      }
+      final user = UserModel.fromJson(data);
+      await storage.saveUserId(user.id);
+      return user;
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
+  Future<UserModel> updateIdentity({
+    required String username,
+    required String displayName,
+  }) async {
+    try {
+      final response = await apiClient.dio.patch(
+        '/api/me',
+        data: {
+          'username': username,
+          'display_name': displayName,
+        },
+      );
+      return UserModel.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
+  Future<bool> updatePreferences({required bool arenaWaitlist}) async {
+    try {
+      final response = await apiClient.dio.put(
+        '/api/me/preferences',
+        data: {'arena_waitlist': arenaWaitlist},
+      );
+      final data = response.data as Map<String, dynamic>?;
+      return data?['arena_waitlist'] as bool? ?? arenaWaitlist;
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
   Future<void> forgotPassword(String username) async {
     try {
       await apiClient.dio.post(

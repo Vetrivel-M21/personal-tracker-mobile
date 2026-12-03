@@ -40,7 +40,7 @@ void main() {
       );
 
       expect(msg, contains('SQUAD12'));
-      expect(msg, contains('Coimbatore, Tamil Nadu'));
+      expect(msg, contains('Coimbatore'));
       expect(msg, contains('invite?ref=SQUAD12'));
     });
 
@@ -59,9 +59,9 @@ void main() {
     });
 
     test('buildWhatsAppUrl properly percent-encodes text', () {
-      final waUrl = InviteLinkService.buildWhatsAppUrl('Hello Tamil Nadu!');
+      final waUrl = InviteLinkService.buildWhatsAppUrl('Hello Aura!');
       expect(waUrl, startsWith('https://api.whatsapp.com/send?text='));
-      expect(waUrl, contains('Hello%20Tamil%20Nadu!'));
+      expect(waUrl, contains('Hello%20Aura!'));
     });
   });
 
@@ -103,9 +103,9 @@ void main() {
                 exercise: 'pushup',
                 reps: 45,
                 rank: 'S',
-                area: 'Velachery',
-                district: 'Chennai',
-                state: 'Tamil Nadu',
+                area: 'Bavaria',
+                district: 'Munich',
+                state: 'DE',
                 referralCode: 'VELACHERY01',
                 isAiVerified: true,
               ),
@@ -117,7 +117,7 @@ void main() {
       expect(find.text('SANTHOSH KUMAR'), findsOneWidget);
       expect(find.text('45'), findsOneWidget);
       expect(find.text('MAX PUSH-UPS'), findsOneWidget);
-      expect(find.text('VELACHERY • CHENNAI • TAMIL NADU'), findsOneWidget);
+      expect(find.text('BAVARIA • MUNICH • DE'), findsOneWidget);
       expect(find.text('AI POSE VERIFIED'), findsOneWidget);
       expect(find.text('CODE: VELACHERY01'), findsOneWidget);
     });
@@ -155,7 +155,7 @@ void main() {
       expect(find.text('18'), findsOneWidget);
       expect(find.text('VERIFIED'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
-      expect(find.text('ACTIVE DISTRICT COMPETITORS'), findsOneWidget);
+      expect(find.text('ACTIVE TERRITORY COMPETITORS'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(find.text('SOCIAL SHARE CARD'), findsOneWidget);
     });

@@ -51,8 +51,7 @@ class WorkoutsService {
   Future<WorkoutSplitDetail> createSplitFromTemplate(String name, String templateId) async {
     try {
       final response = await apiClient.dio.post(
-        '/api/workouts/splits',
-        data: {'name': name, 'templateId': templateId},
+        '/api/workouts/templates/$templateId/clone',
       );
       return WorkoutSplitDetail.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {

@@ -1,0 +1,1279 @@
+import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_buttons.dart';
+import '../../../widgets/rank_badge.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../navigation/screens/main_nav_shell.dart';
+import '../../system/models/hunter_models.dart';
+import '../../system/providers/hunter_provider.dart';
+import '../../system/screens/hunter_quest_screen.dart';
+import '../../workouts/providers/workouts_provider.dart';
+import '../../workouts/screens/log_session_screen.dart';
+import '../services/onboarding_service.dart';
+import 'location_setup_screen.dart';
+
+class AwakeningOnboardingScreen extends ConsumerStatefulWidget {
+  const AwakeningOnboardingScreen({super.key});
+
+  @override
+  ConsumerState<AwakeningOnboardingScreen> createState() =>
+      _AwakeningOnboardingScreenState();
+}
+
+class _AwakeningOnboardingScreenState
+    extends ConsumerState<AwakeningOnboardingScreen> {
+  OnboardingDraft _draft = const OnboardingDraft();
+  bool _loadingDraft = true;
+  bool _isBusy = false;
+  String? _error;
+  GeneratedPlanModel? _previewPlan;
+  Quest? _firstQuest;
+
+  late final TextEditingController _nameController;
+  late final TextEditingController _usernameController;
+
+  // Step indices:
+  // 0: Identify yourself
+  // 1: Body profile (height/weight, skippable)
+  // 2: Age / DOB (under 13 blocked)
+  // 3: Primary goal
+  // 4: Experience
+  // 5: Training weekdays + session minutes
+  // 6: Equipment
+  // 7: Location (reuses LocationSetupScreen)
+  // 8: Consent card (before health/injuries)
+  // 9: Integrity check (limitations & health flags)
+  // 10: Red-flag caution (shown only if red flags selected)
+  // 11: Calculating + Plan reveal
+  // 12: Daily Awakening Trial Issued (first quest reveal)
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(authNotifierProvider).user;
+    _nameController = TextEditingController(text: user?.displayName ?? '');
+    _usernameController = TextEditingController(text: user?.username ?? '');
+    _initDraft();
+  }
+
+  Future<void> _initDraft() async {
+    final saved = await ref.read(onboardingServiceProvider).loadDraft();
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() {
+        _draft = saved;
+        if (saved.displayName.isNotEmpty) {
+          _nameController.text = saved.displayName;
+        }
+        if (saved.username.isNotEmpty) {
+          _usernameController.text = saved.username;
+        }
+        _loadingDraft = false;
+      });
+    } else {
+      setState(() => _loadingDraft = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _usernameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _updateDraft(OnboardingDraft next) async {
+    setState(() {
+      _draft = next;
+      _error = null;
+    });
+    await ref.read(onboardingServiceProvider).saveDraft(next);
+  }
+
+  int? _computeAgeFromDobString(String? dob) {
+    if (dob == null || dob.isEmpty) return null;
+    final parsed = DateTime.tryParse(dob);
+    if (parsed == null) return null;
+    final now = DateTime.now();
+    var age = now.year - parsed.year;
+    if (now.month < parsed.month ||
+        (now.month == parsed.month && now.day < parsed.day)) {
+      age--;
+    }
+    return age;
+  }
+
+  bool get _isUnder18 {
+    final age = _computeAgeFromDobString(_draft.dateOfBirth);
+    return age != null && age < 18;
+  }
+
+  String _deviceTimezone() {
+    final off = DateTime.now().timeZoneOffset;
+    if (off.inMinutes == 330) return 'Asia/Kolkata';
+    return 'UTC';
+  }
+
+  Future<void> _handleStep0Next() async {
+    final name = _nameController.text.trim();
+    final username = _usernameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Please enter your name.');
+      return;
+    }
+    setState(() {
+      _isBusy = true;
+      _error = null;
+    });
+    final user = ref.read(authNotifierProvider).user;
+    if (user != null && user.needsProfileSetup) {
+      final err = await ref.read(authNotifierProvider.notifier).updateIdentity(
+            username: username.isEmpty ? user.username : username,
+            displayName: name,
+          );
+      if (!mounted) return;
+      if (err != null) {
+        setState(() {
+          _isBusy = false;
+          _error = err;
+        });
+        return;
+      }
+    }
+    setState(() => _isBusy = false);
+    await _updateDraft(_draft.copyWith(
+      step: 1,
+      displayName: name,
+      username: username,
+    ));
+  }
+
+  Future<void> _handleConsentContinue() async {
+    setState(() {
+      _isBusy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(onboardingServiceProvider).recordConsent(version: 'v1.0');
+      if (!mounted) return;
+      setState(() => _isBusy = false);
+      await _updateDraft(_draft.copyWith(step: 9, consentRecorded: true));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isBusy = false;
+        _error = 'Could not record consent. Please try again.';
+      });
+    }
+  }
+
+  Future<void> _submitProfileAndGeneratePlan() async {
+    setState(() {
+      _isBusy = true;
+      _error = null;
+    });
+    try {
+      final service = ref.read(onboardingServiceProvider);
+      await service.saveProfile(
+        _draft,
+        timezone: _deviceTimezone(),
+        onboardingCompleted: true,
+      );
+      final plan = await service.generatePlanPreview();
+      if (!mounted) return;
+      setState(() {
+        _previewPlan = plan;
+        _isBusy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isBusy = false;
+        _error = 'Could not generate your plan. Please check your connection.';
+      });
+    }
+  }
+
+  Future<void> _acceptPlanAndContinue() async {
+    setState(() {
+      _isBusy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(onboardingServiceProvider).acceptPlan();
+      await ref.read(onboardingServiceProvider).clearDraft();
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final serverMsg = (e.response?.data is Map)
+          ? (e.response!.data as Map)['error']?.toString()
+          : null;
+      setState(() {
+        _isBusy = false;
+        _error = serverMsg != null && serverMsg.isNotEmpty
+            ? 'Could not save plan: $serverMsg'
+            : 'Could not save plan. Please try again.';
+      });
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isBusy = false;
+        _error = 'Could not save plan. Please try again.';
+      });
+      return;
+    }
+
+    // Best-effort refresh of workouts & today's quest after plan is saved.
+    Quest? quest;
+    try {
+      await ref.read(workoutsNotifierProvider.notifier).loadWorkoutsData();
+      quest =
+          await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _firstQuest = quest;
+      _isBusy = false;
+    });
+    await _updateDraft(_draft.copyWith(step: 12));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loadingDraft) {
+      return const Scaffold(
+        backgroundColor: AppColors.bgMain,
+        body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bgMain,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (_draft.step > 0 && _draft.step < 12)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded,
+                          color: AppColors.textSecondary),
+                      tooltip: 'Back',
+                      onPressed: _isBusy
+                          ? null
+                          : () {
+                              final prev = _draft.step == 11 && !_draft.hasRedFlags
+                                  ? 9
+                                  : _draft.step - 1;
+                              _updateDraft(_draft.copyWith(step: prev));
+                            },
+                    )
+                  else
+                    const SizedBox(width: 48),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: AppSpacing.roundedFull,
+                      child: LinearProgressIndicator(
+                        value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
+                        backgroundColor: AppColors.surface2,
+                        color: AppColors.primary,
+                        minHeight: 5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Text(
+                    '${(_draft.step + 1).toString().padLeft(2, '0')} / 13',
+                    style: AppTypography.hudTag.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Expanded(
+                child: _SystemWindowFrame(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildStepContent(context),
+                        if (_error != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            _error!,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepContent(BuildContext context) {
+    switch (_draft.step) {
+      case 0:
+        return _buildStep0Identify();
+      case 1:
+        return _buildStep1BodyProfile();
+      case 2:
+        return _buildStep2Age(context);
+      case 3:
+        return _buildStep3Goal();
+      case 4:
+        return _buildStep4Experience();
+      case 5:
+        return _buildStep5Schedule();
+      case 6:
+        return _buildStep6Equipment();
+      case 7:
+        return _buildStep7Location();
+      case 8:
+        return _buildStep8Consent();
+      case 9:
+        return _buildStep9HealthCheck();
+      case 10:
+        return _buildStep10RedFlagCaution();
+      case 11:
+        return _buildStep11PlanReveal();
+      case 12:
+      default:
+        return _buildStep12TrialIssued();
+    }
+  }
+
+  Widget _buildStep0Identify() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(
+          text:
+              'AWAKENING PROTOCOL INITIATED. A new Awakened has been detected. Identify yourself.',
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        TextFormField(
+          controller: _nameController,
+          decoration: const InputDecoration(
+            labelText: 'Display Name',
+            hintText: 'Your name',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextFormField(
+          controller: _usernameController,
+          decoration: const InputDecoration(
+            labelText: 'Username (optional)',
+            hintText: 'e.g. athlete_one',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'Continue',
+          isLoading: _isBusy,
+          onPressed: _handleStep0Next,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep1BodyProfile() {
+    final isMetric = _draft.units == 'metric';
+    final height = _draft.heightCm ?? 170;
+    final weight = _draft.weightKg ?? 70.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Scanning body profile.'),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _ChoiceButton(
+                label: 'Metric (cm / kg)',
+                selected: isMetric,
+                onTap: () => _updateDraft(_draft.copyWith(units: 'metric')),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ChoiceButton(
+                label: 'Imperial (in / lb)',
+                selected: !isMetric,
+                onTap: () => _updateDraft(_draft.copyWith(units: 'imperial')),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          isMetric
+              ? 'Height: $height cm'
+              : 'Height: ${(height / 2.54).round()} in',
+          style: AppTypography.headingSmall,
+        ),
+        Slider(
+          value: height.toDouble().clamp(100, 250),
+          min: 100,
+          max: 250,
+          divisions: 150,
+          activeColor: AppColors.primary,
+          onChanged: (v) => _updateDraft(_draft.copyWith(heightCm: v.round())),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          isMetric
+              ? 'Weight: ${weight.toStringAsFixed(1)} kg'
+              : 'Weight: ${(weight * 2.20462).toStringAsFixed(0)} lb',
+          style: AppTypography.headingSmall,
+        ),
+        Slider(
+          value: weight.clamp(25, 300),
+          min: 25,
+          max: 300,
+          divisions: 275,
+          activeColor: AppColors.primary,
+          onChanged: (v) => _updateDraft(
+            _draft.copyWith(weightKg: double.parse(v.toStringAsFixed(1))),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'Continue',
+          onPressed: () => _updateDraft(_draft.copyWith(
+            step: 2,
+            heightCm: height,
+            weightKg: weight,
+          )),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: () => _updateDraft(OnboardingDraft(
+            step: 2,
+            displayName: _draft.displayName,
+            username: _draft.username,
+            units: _draft.units,
+            dateOfBirth: _draft.dateOfBirth,
+            primaryGoal: _draft.primaryGoal,
+            experience: _draft.experience,
+            trainingWeekdays: _draft.trainingWeekdays,
+            sessionMinutes: _draft.sessionMinutes,
+            equipment: _draft.equipment,
+          )),
+          child: const Text('Skip for now'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep2Age(BuildContext context) {
+    final dob = _draft.dateOfBirth;
+    final age = _computeAgeFromDobString(dob);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Age of the Awakened?'),
+        const SizedBox(height: AppSpacing.lg),
+        _ChoiceButton(
+          label: dob == null
+              ? 'Select Date of Birth'
+              : 'Date of Birth: $dob${age != null ? ' (Age $age)' : ''}',
+          selected: dob != null,
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: DateTime(2000, 1, 1),
+              firstDate: DateTime(1920),
+              lastDate: DateTime.now(),
+            );
+            if (picked != null) {
+              final iso =
+                  '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+              await _updateDraft(_draft.copyWith(dateOfBirth: iso));
+            }
+          },
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'Continue',
+          onPressed: () {
+            final currentAge = _computeAgeFromDobString(_draft.dateOfBirth);
+            if (currentAge == null) {
+              setState(() => _error = 'Please select your date of birth.');
+              return;
+            }
+            if (currentAge < 13) {
+              setState(() => _error =
+                  'You must be at least 13 years old to use this app.');
+              return;
+            }
+            _updateDraft(_draft.copyWith(step: 3));
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3Goal() {
+    final under18 = _isUnder18;
+    final goals = [
+      ('muscle', 'Build Muscle'),
+      ('strength', 'Get Stronger'),
+      if (!under18) ('fat_loss', 'Fat Loss & Conditioning'),
+      ('skills', 'Calisthenics Skills'),
+      ('endurance', 'Endurance'),
+      ('general', 'General Fitness'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Choose your path.'),
+        const SizedBox(height: AppSpacing.lg),
+        ...goals.map((g) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _ChoiceButton(
+                label: g.$2,
+                selected: _draft.primaryGoal == g.$1,
+                onTap: () => _updateDraft(
+                  _draft.copyWith(primaryGoal: g.$1, step: 4),
+                ),
+              ),
+            )),
+      ],
+    );
+  }
+
+  Widget _buildStep4Experience() {
+    const levels = [
+      ('none', 'New to structured training'),
+      ('under6m', 'Under 6 months'),
+      ('m6to24', '6 to 24 months'),
+      ('over2y', 'Over 2 years'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Current combat experience?'),
+        const SizedBox(height: AppSpacing.lg),
+        ...levels.map((l) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _ChoiceButton(
+                label: l.$2,
+                selected: _draft.experience == l.$1,
+                onTap: () => _updateDraft(
+                  _draft.copyWith(experience: l.$1, step: 5),
+                ),
+              ),
+            )),
+      ],
+    );
+  }
+
+  Widget _buildStep5Schedule() {
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const durations = [20, 30, 45, 60];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Which days will you train?'),
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: List.generate(7, (idx) {
+            final wd = idx + 1;
+            final selected = _draft.trainingWeekdays.contains(wd);
+            return FilterChip(
+              label: Text(dayLabels[idx]),
+              selected: selected,
+              selectedColor: AppColors.primaryMuted,
+              onSelected: (val) {
+                final next = List<int>.from(_draft.trainingWeekdays);
+                if (val && !next.contains(wd)) {
+                  if (next.length >= 6) return;
+                  next.add(wd);
+                } else if (!val && next.contains(wd)) {
+                  if (next.length <= 2) return;
+                  next.remove(wd);
+                }
+                next.sort();
+                _updateDraft(_draft.copyWith(trainingWeekdays: next));
+              },
+            );
+          }),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('Session Length', style: AppTypography.labelSmall),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: durations
+              .map((m) => Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: _ChoiceButton(
+                        label: '${m}m',
+                        selected: _draft.sessionMinutes == m,
+                        onTap: () =>
+                            _updateDraft(_draft.copyWith(sessionMinutes: m)),
+                      ),
+                    ),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'Continue',
+          onPressed: () {
+            if (_draft.trainingWeekdays.length < 2 ||
+                _draft.trainingWeekdays.length > 6) {
+              setState(() => _error = 'Choose between 2 and 6 training days.');
+              return;
+            }
+            _updateDraft(_draft.copyWith(step: 6));
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep6Equipment() {
+    const options = [
+      ('none', 'No Equipment (Bodyweight)'),
+      ('home_basic', 'Home Basic (Dumbbells / Pull-up Bar)'),
+      ('gym', 'Full Gym Access'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Where do you train?'),
+        const SizedBox(height: AppSpacing.lg),
+        ...options.map((o) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _ChoiceButton(
+                label: o.$2,
+                selected: _draft.equipment == o.$1,
+                onTap: () => _updateDraft(
+                  _draft.copyWith(equipment: o.$1, step: 7),
+                ),
+              ),
+            )),
+      ],
+    );
+  }
+
+  Widget _buildStep7Location() {
+    final user = ref.watch(authNotifierProvider).user;
+    final hasLoc = user?.hasLocation ?? false;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Set your territory for local rankings.'),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          hasLoc
+              ? 'Current territory: ${user!.locationDisplay}'
+              : 'Optional: link your city/region to compete on local leaderboards.',
+          style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: hasLoc ? 'Update Territory' : 'Set Territory',
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LocationSetupScreen(
+                  isModal: true,
+                  onDone: () => Navigator.of(context).pop(),
+                ),
+              ),
+            );
+            if (mounted) {
+              await _updateDraft(_draft.copyWith(step: 8));
+            }
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (hasLoc)
+          SecondaryButton(
+            text: 'Continue',
+            onPressed: () => _updateDraft(_draft.copyWith(step: 8)),
+          )
+        else
+          TextButton(
+            onPressed: () => _updateDraft(_draft.copyWith(step: 8)),
+            child: const Text('Skip for now'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildStep8Consent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Before we check injuries & health'),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Purpose: Adjust your workout plan to avoid unsafe movements.\n'
+          'Stored: Only selected limitation/health categories (no free text).\n'
+          'Optional: You can skip or update these anytime in Settings > Plan.\n'
+          'Deletion: Export or delete all data anytime from your Profile.',
+          style: AppTypography.bodyMedium.copyWith(height: 1.5),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'I understand and consent',
+          isLoading: _isBusy,
+          onPressed: _handleConsentContinue,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep9HealthCheck() {
+    const lims = [
+      ('knee', 'Knee discomfort'),
+      ('lower_back', 'Lower back sensitivity'),
+      ('shoulder', 'Shoulder sensitivity'),
+      ('wrist_elbow', 'Wrist / elbow sensitivity'),
+      ('ankle_hip', 'Ankle / hip sensitivity'),
+    ];
+    const flags = [
+      ('heart_bp', 'Heart / blood pressure condition'),
+      ('chest_pain_dizziness', 'Chest pain or dizziness during activity'),
+      ('recent_surgery_injury', 'Recent surgery or acute injury'),
+      ('pregnancy_postpartum', 'Pregnancy or postpartum'),
+      ('other', 'Other medical consideration'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(
+          text: 'Integrity check: injuries or health issues?',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ...lims.map((item) => CheckboxListTile(
+              value: _draft.limitations.contains(item.$1),
+              title: Text(item.$2, style: AppTypography.bodyMedium),
+              activeColor: AppColors.primary,
+              onChanged: (v) {
+                final next = List<String>.from(_draft.limitations);
+                if (v == true && !next.contains(item.$1)) next.add(item.$1);
+                if (v == false) next.remove(item.$1);
+                _updateDraft(_draft.copyWith(limitations: next));
+              },
+            )),
+        const Divider(),
+        ...flags.map((item) => CheckboxListTile(
+              value: _draft.healthFlags.contains(item.$1),
+              title: Text(item.$2, style: AppTypography.bodyMedium),
+              activeColor: AppColors.primary,
+              onChanged: (v) {
+                final next = List<String>.from(_draft.healthFlags);
+                if (v == true && !next.contains(item.$1)) next.add(item.$1);
+                if (v == false) next.remove(item.$1);
+                _updateDraft(_draft.copyWith(healthFlags: next));
+              },
+            )),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'This only adjusts your plan. It is not medical advice.',
+          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        PrimaryButton(
+          text: 'Continue',
+          onPressed: () {
+            final nextStep = _draft.hasRedFlags ? 10 : 11;
+            _updateDraft(_draft.copyWith(step: nextStep)).then((_) {
+              if (nextStep == 11) _submitProfileAndGeneratePlan();
+            });
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
+          text: 'None of these',
+          onPressed: () {
+            _updateDraft(_draft.copyWith(
+              limitations: const [],
+              healthFlags: const [],
+              clearanceAck: false,
+              step: 11,
+            )).then((_) => _submitProfileAndGeneratePlan());
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep10RedFlagCaution() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(
+          text:
+              'Caution advised. Please get a doctor\'s go-ahead before hard training. A gentle starter protocol is ready.',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CheckboxListTile(
+          value: _draft.clearanceAck,
+          activeColor: AppColors.primary,
+          title: Text(
+            'I have medical clearance for normal training (leave unchecked for the gentle starter plan)',
+            style: AppTypography.bodyMedium,
+          ),
+          onChanged: (v) => _updateDraft(_draft.copyWith(clearanceAck: v ?? false)),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'Continue to Plan',
+          onPressed: () {
+            _updateDraft(_draft.copyWith(step: 11))
+                .then((_) => _submitProfileAndGeneratePlan());
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep11PlanReveal() {
+    if (_isBusy || _previewPlan == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _TypewriterPrompt(text: 'Calculating your trials...'),
+          const SizedBox(height: AppSpacing.xl),
+          const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          TextButton(
+            onPressed: _isBusy ? null : _submitProfileAndGeneratePlan,
+            child: const Text('Tap to retry'),
+          ),
+        ],
+      );
+    }
+
+    final plan = _previewPlan!;
+    final firstTrain = plan.days.firstWhere(
+      (d) => !d.isRest,
+      orElse: () => plan.days.first,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(plan.name, style: AppTypography.headingLarge),
+        const SizedBox(height: AppSpacing.xs),
+        if (plan.cautionMessage.isNotEmpty) ...[
+          Text(
+            plan.cautionMessage,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.gold),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        ...plan.days.map((d) => Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.surface2,
+                borderRadius: AppSpacing.roundedSm,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                d.isRest
+                    ? 'Day ${d.weekday}: ${d.name}'
+                    : 'Day ${d.weekday}: ${d.name} (${d.exerciseNames.join(", ")})',
+                style: AppTypography.bodySmall,
+              ),
+            )),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'First Trial Preview: ${firstTrain.name}',
+          style: AppTypography.headingSmall,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          plan.disclaimer,
+          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        PrimaryButton(
+          text: 'Accept plan',
+          isLoading: _isBusy,
+          onPressed: _acceptPlanAndContinue,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
+          text: 'Adjust days',
+          onPressed: () => _updateDraft(_draft.copyWith(step: 5)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep12TrialIssued() {
+    final quest = _firstQuest ?? ref.watch(hunterNotifierProvider).todayQuest;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(
+          child: SizedBox(
+            width: 84,
+            height: 84,
+            child: CustomPaint(painter: _ERankCrestPainter()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'DAILY AWAKENING TRIAL ISSUED',
+          textAlign: TextAlign.center,
+          style: AppTypography.labelMedium.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          quest?.title ?? 'Level 1 Awakening Trial',
+          textAlign: TextAlign.center,
+          style: AppTypography.headingLarge,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (quest != null) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface2,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(
+                  color: AppColors.rankViolet.withValues(alpha: 0.5)),
+              boxShadow: [AppColors.earnedGlow(AppColors.rankViolet)],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    RankBadge(rank: quest.rank, isEarned: true),
+                    Text(
+                      '+${quest.rewardXp} EXP',
+                      style: AppTypography.badge.copyWith(
+                        color: AppColors.gold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const Divider(color: AppColors.border),
+                const SizedBox(height: AppSpacing.xs),
+                ...quest.items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '• ${item.description}',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ),
+                        Text(
+                          '${item.targetCount} ${item.unit}',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          Text(
+            'Your first daily trial is ready on your Hunter Dashboard.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: 'BEGIN QUEST & LOG SESSION',
+          onPressed: () async {
+            final nav = Navigator.of(context);
+            final activeSplit = ref.read(workoutsNotifierProvider).activeSplit;
+            final matchedDay =
+                activeSplit?.findDayForQuest(splitDayId: quest?.splitDayId);
+            await ref.read(authNotifierProvider.notifier).checkAuthStatus();
+            if (!mounted) return;
+            nav.pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const MainNavShell()),
+              (_) => false,
+            );
+            if (quest != null && quest.isPending) {
+              ref.read(hunterNotifierProvider.notifier).startQuest();
+            }
+            if (activeSplit != null &&
+                matchedDay != null &&
+                !matchedDay.isRest &&
+                matchedDay.exercises.isNotEmpty) {
+              nav.push(
+                MaterialPageRoute(
+                  builder: (_) => LogSessionScreen(
+                    split: activeSplit,
+                    day: matchedDay,
+                  ),
+                ),
+              );
+            } else {
+              nav.push(
+                MaterialPageRoute(builder: (_) => const HunterQuestScreen()),
+              );
+            }
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextButton(
+          onPressed: () async {
+            await ref.read(authNotifierProvider.notifier).checkAuthStatus();
+            if (!mounted) return;
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const MainNavShell()),
+              (_) => false,
+            );
+          },
+          child: const Text('Go to Home'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SystemWindowFrame extends StatelessWidget {
+  final Widget child;
+  const _SystemWindowFrame({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _CornerBracketPainter(),
+      child: Material(
+        color: AppColors.surface1,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppSpacing.roundedMd,
+          side: const BorderSide(color: AppColors.borderStrong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _CornerBracketPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.primary
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    const len = 14.0;
+    // Top-left
+    canvas.drawLine(Offset.zero, const Offset(len, 0), paint);
+    canvas.drawLine(Offset.zero, const Offset(0, len), paint);
+    // Top-right
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width - len, 0), paint);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width, len), paint);
+    // Bottom-left
+    canvas.drawLine(Offset(0, size.height), Offset(len, size.height), paint);
+    canvas.drawLine(Offset(0, size.height), Offset(0, size.height - len), paint);
+    // Bottom-right
+    canvas.drawLine(
+        Offset(size.width, size.height), Offset(size.width - len, size.height), paint);
+    canvas.drawLine(
+        Offset(size.width, size.height), Offset(size.width, size.height - len), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ERankCrestPainter extends CustomPainter {
+  const _ERankCrestPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.42;
+    final fill = Paint()
+      ..color = AppColors.primaryMuted
+      ..style = PaintingStyle.fill;
+    final stroke = Paint()
+      ..color = AppColors.primary
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..moveTo(center.dx, center.dy - radius)
+      ..lineTo(center.dx + radius, center.dy - radius * 0.3)
+      ..lineTo(center.dx + radius * 0.75, center.dy + radius * 0.7)
+      ..lineTo(center.dx, center.dy + radius)
+      ..lineTo(center.dx - radius * 0.75, center.dy + radius * 0.7)
+      ..lineTo(center.dx - radius, center.dy - radius * 0.3)
+      ..close();
+
+    canvas.drawPath(path, fill);
+    canvas.drawPath(path, stroke);
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'E',
+        style: AppTypography.displayMedium.copyWith(color: AppColors.primary),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _TypewriterPrompt extends StatefulWidget {
+  final String text;
+  const _TypewriterPrompt({required this.text});
+
+  @override
+  State<_TypewriterPrompt> createState() => _TypewriterPromptState();
+}
+
+class _TypewriterPromptState extends State<_TypewriterPrompt> {
+  int _shown = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypewriterPrompt oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _timer?.cancel();
+      _shown = 0;
+      _start();
+    }
+  }
+
+  void _start() {
+    _timer = Timer.periodic(const Duration(milliseconds: 18), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_shown >= widget.text.length) {
+        t.cancel();
+        return;
+      }
+      setState(() => _shown++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = AppMotion.reduceMotion(context);
+    final displayText = reduce || _shown >= widget.text.length
+        ? widget.text
+        : widget.text.substring(0, _shown);
+
+    return GestureDetector(
+      onTap: () {
+        _timer?.cancel();
+        setState(() => _shown = widget.text.length);
+      },
+      child: Text(
+        displayText,
+        style: AppTypography.headingMedium.copyWith(
+          color: AppColors.textPrimary,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ChoiceButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
+          backgroundColor: selected ? AppColors.primaryMuted : AppColors.surface2,
+          side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
+        ),
+        onPressed: onTap,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.bodyMedium.copyWith(
+            color: selected ? AppColors.primary : AppColors.textPrimary,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}

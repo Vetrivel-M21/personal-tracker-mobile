@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/config/feature_flags_provider.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/navigation/screens/main_nav_shell.dart';
-import 'features/onboarding/screens/location_setup_screen.dart';
+import 'features/onboarding/screens/awakening_onboarding_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,8 @@ class AuraApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
+    // Trigger feature flags fetch on app start (defaults to OFF if offline/failed).
+    ref.watch(featureFlagsProvider);
 
     return MaterialApp(
       title: 'Aura Fitness Challenge',
@@ -43,8 +46,12 @@ class AuraApp extends ConsumerWidget {
         );
       case AuthStatus.authenticated:
         final user = authState.user;
-        if (user != null && !user.hasLocation) {
-          return const LocationSetupScreen();
+        if (user != null &&
+            (user.needsProfileSetup ||
+                user.displayName.trim().isEmpty ||
+                !user.onboardingCompleted ||
+                !user.hasActivePlan)) {
+          return const AwakeningOnboardingScreen();
         }
         return const MainNavShell();
       case AuthStatus.unauthenticated:

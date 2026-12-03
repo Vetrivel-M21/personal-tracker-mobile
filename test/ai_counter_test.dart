@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:personal_tracker_mobile/core/config/feature_flags_provider.dart';
+import 'package:personal_tracker_mobile/core/network/api_client.dart';
+import 'package:personal_tracker_mobile/core/storage/secure_storage_service.dart';
 import 'package:personal_tracker_mobile/core/theme/app_theme.dart';
 import 'package:personal_tracker_mobile/features/counter/config/rep_counter_config.dart';
 import 'package:personal_tracker_mobile/features/counter/engine/rep_counter_engine.dart';
@@ -14,6 +17,15 @@ void main() {
 
   Widget buildTestableWidget(Widget child) {
     return ProviderScope(
+      overrides: [
+        featureFlagsProvider.overrideWith(
+          (ref) => FeatureFlagsNotifier(
+            apiClient: ApiClient(storage: SecureStorageService()),
+            storage: SecureStorageService(),
+            autoLoad: false,
+          )..state = const FeatureFlags(competition: true, aiCounter: true),
+        ),
+      ],
       child: MaterialApp(
         theme: AppTheme.darkTheme,
         home: child,

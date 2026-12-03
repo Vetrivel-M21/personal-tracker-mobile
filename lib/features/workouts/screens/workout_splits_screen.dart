@@ -115,7 +115,7 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primaryMuted : Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
@@ -123,12 +123,18 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
                       ? Border.all(color: AppColors.primary.withValues(alpha: 0.6), width: 1.2)
                       : null,
                 ),
-                child: Text(
-                  sections[idx],
-                  style: AppTypography.labelSmall.copyWith(
-                    color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    letterSpacing: 0.4,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    sections[idx],
+                    maxLines: 1,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.labelSmall.copyWith(
+                      color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ),
               ),
@@ -166,6 +172,7 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
             child: TabBar(
               controller: _dayTabController,
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
               indicator: BoxDecoration(
                 color: AppColors.secondaryMuted,
                 borderRadius: BorderRadius.circular(14),
@@ -251,18 +258,30 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(day.name, style: AppTypography.titleMedium),
-                    Text('${day.exercises.length} exercises programmed', style: AppTypography.labelSmall),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        day.name,
+                        style: AppTypography.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text('${day.exercises.length} exercises programmed', style: AppTypography.labelSmall),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.bgMain,
-                    shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
+                    minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppSpacing.roundedMd),
                   ),
                   onPressed: () => _startSessionForDay(split, day),
                   icon: const Icon(Icons.play_arrow, size: 20),
@@ -519,8 +538,16 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
                     ),
                     onPressed: () async {
                       HapticFeedback.mediumImpact();
-                      await notifier.createSplitFromTemplate(t.name, t.id);
-                      setState(() => _selectedSection = 0);
+                      final ok = await notifier.createSplitFromTemplate(t.name, t.id);
+                      if (!context.mounted) return;
+                      if (ok) {
+                        setState(() => _selectedSection = 0);
+                      } else {
+                        final msg = ref.read(workoutsNotifierProvider).errorMessage ?? 'Failed to adopt routine';
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(msg)),
+                        );
+                      }
                     },
                     child: Text('ADOPT & ACTIVATE ROUTINE', style: AppTypography.rawBold),
                   ),

@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../data/models/user_model.dart';
@@ -134,6 +136,53 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _repository.resendVerification(username);
   }
 
+  Future<String?> requestEmailLoginOtp(String email) async {
+    lastErrorCode = null;
+    try {
+      return await _repository.requestEmailLoginOtp(email);
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      lastErrorCode = apiErr.code;
+      state = AuthState.error(apiErr.message, apiErr.code);
+      return null;
+    }
+  }
+
+  Future<bool> verifyEmailLoginOtp({
+    required String email,
+    required String code,
+  }) async {
+    state = const AuthState.loading();
+    lastErrorCode = null;
+    try {
+      final user = await _repository.verifyEmailLoginOtp(email: email, code: code);
+      state = AuthState.authenticated(user);
+      return true;
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      lastErrorCode = apiErr.code;
+      state = AuthState.error(apiErr.message, apiErr.code);
+      return false;
+    }
+  }
+
+  Future<String?> updateIdentity({
+    required String username,
+    required String displayName,
+  }) async {
+    try {
+      final updated = await _repository.updateIdentity(
+        username: username,
+        displayName: displayName,
+      );
+      state = AuthState.authenticated(updated);
+      return null;
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      return apiErr.message;
+    }
+  }
+
   Future<void> forgotPassword(String username) async {
     await _repository.forgotPassword(username);
   }
@@ -148,6 +197,34 @@ class AuthNotifier extends StateNotifier<AuthState> {
       code: code,
       newPassword: newPassword,
     );
+  }
+
+  Future<bool> signInWithGoogle() async {
+    state = const AuthState.loading();
+    lastErrorCode = null;
+    try {
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: AppConfig.googleServerClientId,
+      );
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        state = const AuthState.unauthenticated();
+        return false;
+      }
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        state = const AuthState.error(
+          'Google Sign-In did not return an ID token. Configure a Web OAuth Client ID for GOOGLE_SERVER_CLIENT_ID.',
+        );
+        return false;
+      }
+      return await loginWithGoogle(idToken);
+    } catch (e) {
+      state = AuthState.error('Google Sign-In failed: $e');
+      return false;
+    }
   }
 
   Future<bool> loginWithGoogle(String credential) async {
@@ -179,6 +256,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (state.isAuthenticated) {
       state = AuthState.authenticated(updatedUser);
     }
+  }
+
+  Future<bool> updateArenaWaitlist(bool enabled) async {
+    final saved = await _repository.updatePreferences(arenaWaitlist: enabled);
+    final current = state.user;
+    if (state.isAuthenticated && current != null) {
+      final json = current.toJson()
+        ..['username'] = current.username
+        ..['needs_profile_setup'] = current.needsProfileSetup
+        ..['arena_waitlist'] = saved;
+      state = AuthState.authenticated(UserModel.fromJson(json));
+    }
+    return saved;
   }
 }
 

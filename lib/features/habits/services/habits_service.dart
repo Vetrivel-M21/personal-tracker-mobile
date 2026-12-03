@@ -58,7 +58,9 @@ class HabitsService {
   Future<DailyProgress?> getProgress(String date) async {
     try {
       final response = await apiClient.dio.get('/api/progress/$date');
-      return DailyProgress.fromJson(response.data as Map<String, dynamic>);
+      final data = response.data as Map<String, dynamic>;
+      final entryJson = (data['entry'] as Map<String, dynamic>?) ?? data;
+      return DailyProgress.fromJson(entryJson);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         return null;
@@ -85,7 +87,9 @@ class HabitsService {
           'notes': notes,
         },
       );
-      return DailyProgress.fromJson(response.data as Map<String, dynamic>);
+      final data = response.data as Map<String, dynamic>;
+      final entryJson = (data['entry'] as Map<String, dynamic>?) ?? data;
+      return DailyProgress.fromJson(entryJson);
     } on DioException catch (e) {
       final message = e.response?.data?['error'] ?? 'Failed to save daily progress';
       throw Exception(message);

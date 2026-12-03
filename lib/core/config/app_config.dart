@@ -5,7 +5,13 @@ class AppConfig {
   // Defaults to an https URL in production; use --dart-define=API_BASE_URL=http://... for local dev
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.aura.app',
+    defaultValue: 'https://aurafits.arminfo.in',
+  );
+
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '91550463965-d7nm88c4spr10u04g0rk601hsmacvi3o.apps.googleusercontent.com',
   );
 
   static const String appName = 'Aura';

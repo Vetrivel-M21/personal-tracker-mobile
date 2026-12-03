@@ -22,7 +22,22 @@ class AppColors {
   // Hairline Borders (~8% white resting, ~14% white focus/active)
   static const Color border = Color(0x14FFFFFF);
   static const Color borderStrong = Color(0x24FFFFFF);
+  static const Color borderSubtle = Color(0x0DFFFFFF);
+  static const Color topHighlight = Color(0x1AFFFFFF);
   static const Color borderHover = borderStrong;
+
+  // Subtle Elevation Gradients (near-black depth, zero glass)
+  static const LinearGradient heroSurfaceGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [surface2, surface1],
+  );
+
+  static const LinearGradient cyanActionGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF38BDF8), primary],
+  );
 
   // Single Interactive Accent (Electric Cyan — solid fills only)
   static const Color primary = Color(0xFF22D3EE);

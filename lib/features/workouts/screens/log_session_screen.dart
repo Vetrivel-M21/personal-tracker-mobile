@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_buttons.dart';
+import '../../../widgets/hud_panel.dart';
+import '../../system/providers/hunter_provider.dart';
 import '../models/workout_session.dart';
 import '../models/workout_split.dart';
 import '../providers/workouts_provider.dart';
@@ -268,32 +271,39 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     final dateStr =
         '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
 
-    return Container(
+    return HudPanel(
+      useHeroGradient: true,
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(color: AppColors.border),
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('ACTIVE WORKOUT SESSION', style: AppTypography.labelSmall.copyWith(color: AppColors.primary)),
-              const SizedBox(height: 2),
-              Text('${widget.split.name} • ${widget.day.name}', style: AppTypography.titleMedium),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ACTIVE TRAINING SESSION', style: AppTypography.hudTag),
+                const SizedBox(height: 4),
+                Text(
+                  '${widget.split.name} • ${widget.day.name}',
+                  style: AppTypography.titleMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: AppColors.bgMain,
               borderRadius: AppSpacing.roundedSm,
               border: Border.all(color: AppColors.border),
             ),
-            child: Text(dateStr, style: AppTypography.labelSmall),
+            child: Text(
+              dateStr,
+              style: AppTypography.badge.copyWith(color: AppColors.textSecondary),
+            ),
           ),
         ],
       ),
@@ -303,46 +313,69 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   Widget _buildExerciseSetTable(WorkoutSplitExercise ex) {
     final sets = _exerciseSets[ex.name] ?? [];
     final isTimed = sets.isNotEmpty && sets.first.isTimed;
+    final completedSets = sets.where((s) => s.isCompleted).length;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(ex.name, style: AppTypography.titleMedium),
-              if (isTimed)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondary.withValues(alpha: 0.2),
-                    borderRadius: AppSpacing.roundedSm,
-                  ),
-                  child: Text('TIMED', style: AppTypography.labelSmall.copyWith(color: AppColors.secondary)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: HudPanel(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        borderColor: completedSets == sets.length && sets.isNotEmpty
+            ? AppColors.success.withValues(alpha: 0.45)
+            : AppColors.border,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(ex.name, style: AppTypography.titleMedium),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(flex: 1, child: Text('SET', style: AppTypography.labelSmall)),
-              Expanded(flex: 2, child: Text(isTimed ? 'SEC' : 'KG', style: AppTypography.labelSmall)),
-              Expanded(flex: 2, child: Text(isTimed ? 'KG' : 'REPS', style: AppTypography.labelSmall)),
-              Expanded(flex: 2, child: Text('TYPE', style: AppTypography.labelSmall)),
-              const SizedBox(width: 44, child: Center(child: Icon(Icons.check, size: 16, color: AppColors.textMuted))),
-            ],
-          ),
-          const Divider(color: AppColors.border),
-          ...sets.map((s) => _buildSetRow(s)),
-        ],
+                if (isTimed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface2,
+                      borderRadius: AppSpacing.roundedSm,
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text('TIMED', style: AppTypography.hudTag),
+                  )
+                else
+                  Text(
+                    '$completedSets/${sets.length} SETS',
+                    style: AppTypography.hudTag.copyWith(
+                      color: completedSets == sets.length && sets.isNotEmpty
+                          ? AppColors.success
+                          : AppColors.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(flex: 1, child: Text('SET', style: AppTypography.hudTag)),
+                Expanded(
+                    flex: 2,
+                    child: Text(isTimed ? 'SEC' : 'KG', style: AppTypography.hudTag)),
+                Expanded(
+                    flex: 2,
+                    child:
+                        Text(isTimed ? 'KG' : 'REPS', style: AppTypography.hudTag)),
+                Expanded(flex: 2, child: Text('TYPE', style: AppTypography.hudTag)),
+                const SizedBox(
+                  width: 44,
+                  child: Center(
+                    child: Icon(Icons.check, size: 15, color: AppColors.textMuted),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(color: AppColors.border),
+            ...sets.map((s) => _buildSetRow(s)),
+          ],
+        ),
       ),
     );
   }
@@ -474,22 +507,17 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   }
 
   Widget _buildNotesInput() {
-    return Container(
+    return HudPanel(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('SESSION REFLECTIONS & NOTES', style: AppTypography.labelSmall),
+          Text('SESSION REFLECTIONS & NOTES', style: AppTypography.hudTag),
           const SizedBox(height: AppSpacing.xs),
           TextField(
             controller: _notesController,
             maxLines: 2,
-            style: AppTypography.bodySmall,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: 'e.g., Felt strong on bench press, bumped up 2.5kg...',
               hintStyle: AppTypography.rawTextMuted,
@@ -502,29 +530,11 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   }
 
   Widget _buildFinishButton() {
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.bgMain,
-          shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
-        ),
-        onPressed: _isSaving ? null : _saveSession,
-        child: _isSaving
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.bgMain),
-              )
-            : Text(
-                'COMPLETE & SAVE SESSION',
-                style: AppTypography.labelLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.bgMain,
-                ),
-              ),
-      ),
+    return PrimaryButton(
+      text: 'COMPLETE & SAVE SESSION',
+      icon: Icons.check_circle_outline_rounded,
+      isLoading: _isSaving,
+      onPressed: _isSaving ? null : _saveSession,
     );
   }
 
@@ -577,21 +587,119 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       sets: setsList,
     );
 
-    if (mounted) {
+    if (!mounted) return;
+    if (session != null) {
+      final refreshedQuest =
+          await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
+      if (!mounted) return;
       setState(() => _isSaving = false);
-      if (session != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.primary,
-            content: Text(
-              'Session logged! +50 XP granted for gym consistency.',
-              style: AppTypography.rawOnPrimaryBold,
-            ),
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.primary,
+          content: Text(
+            'Session saved. Quest progress updated.',
+            style: AppTypography.rawOnPrimaryBold,
           ),
-        );
+        ),
+      );
+
+      if (refreshedQuest != null &&
+          !refreshedQuest.isCompleted &&
+          refreshedQuest.allItemsFinished) {
+        await _showClaimQuestDialog(refreshedQuest.rewardXp);
+      }
+
+      if (mounted) {
         Navigator.of(context).pop();
       }
+    } else {
+      setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _showClaimQuestDialog(int rewardXp) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        bool isClaiming = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColors.bgCardSolid,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppSpacing.roundedLg,
+                side: const BorderSide(color: AppColors.secondary, width: 2),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.military_tech, color: AppColors.secondary, size: 28),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'DAILY TRIAL COMPLETE',
+                      style: AppTypography.headingSmall.copyWith(color: AppColors.secondary),
+                    ),
+                  ),
+                ],
+              ),
+              content: Text(
+                'All mandatory trials have been verified from your logged sets. Claim your rewards now (+$rewardXp EXP & stat upgrades).',
+                style: AppTypography.bodyMedium,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isClaiming ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('LATER'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.secondary,
+                    foregroundColor: AppColors.white,
+                  ),
+                  onPressed: isClaiming
+                      ? null
+                      : () async {
+                          HapticFeedback.heavyImpact();
+                          setDialogState(() => isClaiming = true);
+                          final ok = await ref
+                              .read(hunterNotifierProvider.notifier)
+                              .completeQuest();
+                          if (ctx.mounted) {
+                            Navigator.of(ctx).pop();
+                          }
+                          if (ok && mounted) {
+                            final msg = ref.read(hunterNotifierProvider).lastRewardMessage ??
+                                'Quest rewards claimed!';
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: AppColors.secondary,
+                                content: Text(
+                                  msg,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: isClaiming
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
+                        )
+                      : Text('CLAIM (+$rewardXp EXP)'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 }
 

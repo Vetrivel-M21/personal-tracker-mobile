@@ -70,6 +70,17 @@ class HunterNotifier extends StateNotifier<HunterState> {
     }
   }
 
+  Future<Quest?> refreshTodayQuest() async {
+    try {
+      final quest = await _service.getTodayQuest();
+      state = state.copyWith(todayQuest: quest);
+      return quest;
+    } catch (e) {
+      state = state.copyWith(errorMessage: e.toString());
+      return null;
+    }
+  }
+
   Future<void> startQuest() async {
     final current = state.todayQuest;
     if (current == null) return;

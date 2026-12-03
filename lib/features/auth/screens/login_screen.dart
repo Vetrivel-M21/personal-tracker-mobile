@@ -6,6 +6,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_password_screen.dart';
+import 'email_login_screen.dart';
 import 'signup_screen.dart';
 import 'verify_email_screen.dart';
 
@@ -192,16 +193,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
+                  // Sign in with Email OTP
+                  SecondaryButton(
+                    text: 'SIGN IN WITH EMAIL (OTP)',
+                    icon: Icons.mail_outline_rounded,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const EmailLoginScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
                   // Google Sign-In
                   SecondaryButton(
                     text: 'SIGN IN WITH GOOGLE',
                     icon: Icons.g_mobiledata,
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Google Sign-In ready for native credentials.'),
-                        ),
-                      );
+                    isLoading: isLoading,
+                    onPressed: () async {
+                      final ok = await ref
+                          .read(authNotifierProvider.notifier)
+                          .signInWithGoogle();
+                      if (!ok && mounted) {
+                        final authErr = ref.read(authNotifierProvider);
+                        if (authErr.status == AuthStatus.error &&
+                            authErr.errorMessage != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(authErr.errorMessage!),
+                              backgroundColor: AppColors.danger,
+                            ),
+                          );
+                        }
+                      }
                     },
                   ),
                   const SizedBox(height: AppSpacing.xxl),

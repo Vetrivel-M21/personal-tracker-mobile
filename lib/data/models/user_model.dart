@@ -1,5 +1,6 @@
 class UserModel {
   final String id;
+  final String username;
   final String displayName;
   final int xp;
   final int level;
@@ -19,10 +20,15 @@ class UserModel {
   final bool locationVisible;
   final String referralCode;
   final bool isAdmin;
+  final bool needsProfileSetup;
+  final bool arenaWaitlist;
+  final bool onboardingCompleted;
+  final bool hasActivePlan;
   final String createdAt;
 
   const UserModel({
     required this.id,
+    this.username = '',
     required this.displayName,
     required this.xp,
     required this.level,
@@ -42,6 +48,10 @@ class UserModel {
     this.locationVisible = true,
     required this.referralCode,
     required this.isAdmin,
+    this.needsProfileSetup = false,
+    this.arenaWaitlist = false,
+    this.onboardingCompleted = false,
+    this.hasActivePlan = false,
     required this.createdAt,
   });
 
@@ -66,6 +76,7 @@ class UserModel {
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       id: json['id'] as String? ?? '',
+      username: json['username'] as String? ?? '',
       displayName: json['display_name'] as String? ?? '',
       xp: json['xp'] as int? ?? 0,
       level: json['level'] as int? ?? 1,
@@ -85,6 +96,10 @@ class UserModel {
       locationVisible: json['location_visible'] as bool? ?? true,
       referralCode: json['referral_code'] as String? ?? '',
       isAdmin: json['is_admin'] as bool? ?? false,
+      needsProfileSetup: json['needs_profile_setup'] as bool? ?? false,
+      arenaWaitlist: json['arena_waitlist'] as bool? ?? false,
+      onboardingCompleted: json['onboarding_completed'] as bool? ?? false,
+      hasActivePlan: json['has_active_plan'] as bool? ?? false,
       createdAt: json['created_at'] as String? ?? '',
     );
   }
@@ -111,6 +126,9 @@ class UserModel {
       'location_visible': locationVisible,
       'referral_code': referralCode,
       'is_admin': isAdmin,
+      'arena_waitlist': arenaWaitlist,
+      'onboarding_completed': onboardingCompleted,
+      'has_active_plan': hasActivePlan,
       'created_at': createdAt,
     };
   }

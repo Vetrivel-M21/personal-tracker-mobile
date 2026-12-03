@@ -31,15 +31,28 @@ class PrimaryButton extends StatelessWidget {
     return AppPressable(
       onTap: effectiveTap,
       enableHaptics: false,
-      child: SizedBox(
+      child: Container(
         height: AppSpacing.minTouchTarget,
         width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: effectiveTap != null ? AppColors.cyanActionGradient : null,
+          color: effectiveTap == null
+              ? AppColors.primary.withValues(alpha: 0.25)
+              : null,
+          borderRadius: AppSpacing.roundedMd,
+          border: Border.all(
+            color: effectiveTap != null
+                ? AppColors.topHighlight
+                : AppColors.border,
+          ),
+        ),
         child: ElevatedButton(
           onPressed: effectiveTap,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
+            backgroundColor: Colors.transparent,
             foregroundColor: AppColors.onPrimary,
-            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.35),
+            disabledBackgroundColor: Colors.transparent,
+            disabledForegroundColor: AppColors.onPrimary.withValues(alpha: 0.6),
             elevation: 0,
             shadowColor: Colors.transparent,
             shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
@@ -64,7 +77,10 @@ class PrimaryButton extends StatelessWidget {
                     Flexible(
                       child: Text(
                         text,
-                        style: AppTypography.button.copyWith(color: AppColors.onPrimary),
+                        style: AppTypography.button.copyWith(
+                          color: AppColors.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
