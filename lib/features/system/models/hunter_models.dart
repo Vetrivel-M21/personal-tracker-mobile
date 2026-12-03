@@ -68,6 +68,9 @@ class Quest {
   final String title;
   final String description;
   final int rewardXp;
+  final String kind;
+  final String? splitDayId;
+  final String? linkedDayName;
   final DateTime? startedAt;
   final DateTime? completedAt;
   final String? failureReason;
@@ -82,6 +85,9 @@ class Quest {
     required this.title,
     required this.description,
     required this.rewardXp,
+    this.kind = '',
+    this.splitDayId,
+    this.linkedDayName,
     this.startedAt,
     this.completedAt,
     this.failureReason,
@@ -92,6 +98,8 @@ class Quest {
   bool get isInProgress => status == 'in_progress';
   bool get isPending => status == 'pending';
   bool get isFailed => status == 'failed';
+  bool get isPlanLinked =>
+      (splitDayId != null && splitDayId!.isNotEmpty) || kind == 'program';
 
   bool get allItemsFinished => items.isNotEmpty && items.every((i) => i.currentCount >= i.targetCount);
 
@@ -112,6 +120,9 @@ class Quest {
       title: json['title'] as String? ?? 'Daily Quest',
       description: json['description'] as String? ?? '',
       rewardXp: json['reward_xp'] as int? ?? 100,
+      kind: json['kind'] as String? ?? '',
+      splitDayId: json['split_day_id'] as String?,
+      linkedDayName: json['linked_day_name'] as String?,
       startedAt: parseDate(json['started_at']),
       completedAt: parseDate(json['completed_at']),
       failureReason: json['failure_reason'] as String?,

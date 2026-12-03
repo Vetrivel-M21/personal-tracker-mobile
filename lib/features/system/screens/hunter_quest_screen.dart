@@ -9,6 +9,7 @@ import '../../../widgets/app_buttons.dart';
 import '../../../widgets/rank_badge.dart';
 import '../models/hunter_models.dart';
 import '../providers/hunter_provider.dart';
+import '../utils/quest_navigation.dart';
 import 'hunter_profile_screen.dart';
 
 class HunterQuestScreen extends ConsumerStatefulWidget {
@@ -172,6 +173,55 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> with Sing
           ),
           const SizedBox(height: AppSpacing.md),
           Text(quest.title, style: AppTypography.headingMedium),
+          if (quest.isPlanLinked) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.bgMain,
+                      borderRadius: AppSpacing.roundedSm,
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_today_rounded, size: 13, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!quest.isCompleted) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: const Size(0, 34),
+                      shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                    ),
+                    onPressed: () => openTodayTrainingSession(context, ref, quest: quest),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                    label: const Text('Start Session'),
+                  ),
+                ],
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.xs),
           Text(
             quest.description,
@@ -331,7 +381,7 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> with Sing
               ),
             ),
           ),
-          if (!quest.isCompleted) ...[
+          if (!quest.isCompleted && !quest.isPlanLinked) ...[
             const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -362,6 +412,15 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> with Sing
                   child: Text(isDone ? 'COMPLETE' : 'FINISH'),
                 ),
               ],
+            ),
+          ] else if (!quest.isCompleted && quest.isPlanLinked && !isDone) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Auto-synced from ticked workout sets',
+              style: AppTypography.labelSmall.copyWith(
+                color: AppColors.textMuted,
+                fontSize: 10,
+              ),
             ),
           ],
         ],
@@ -403,52 +462,65 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> with Sing
       );
     }
 
-    if (quest.isPending) {
-      return SizedBox(
-        height: 48,
-        child: PrimaryButton(
-          text: 'BEGIN QUEST TRIAL',
-          onPressed: () {
-            HapticFeedback.mediumImpact();
-            ref.read(hunterNotifierProvider.notifier).startQuest();
-          },
+    final canClaim = quest.allItemsFinished;
+
+    if (canClaim) {
+      return ScaleTransition(
+        scale: _pulseAnimation,
+        child: SizedBox(
+          height: 50,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.secondary,
+              foregroundColor: AppColors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppSpacing.roundedMd,
+                side: const BorderSide(color: AppColors.secondary),
+              ),
+            ),
+            onPressed: () async {
+              HapticFeedback.heavyImpact();
+              final success = await ref.read(hunterNotifierProvider.notifier).completeQuest();
+              if (success && mounted) {
+                _showQuestCelebrationDialog();
+              }
+            },
+            child: Text(
+              'CLAIM QUEST REWARDS (+${quest.rewardXp} EXP)',
+              style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppColors.white,
+              ),
+            ),
+          ),
         ),
       );
     }
 
-    final canClaim = quest.allItemsFinished;
-
-    return ScaleTransition(
-      scale: canClaim ? _pulseAnimation : const AlwaysStoppedAnimation(1.0),
-      child: SizedBox(
-        height: 50,
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: canClaim ? AppColors.secondary : AppColors.bgCardSolid,
-            foregroundColor: canClaim ? AppColors.white : AppColors.textMuted,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppSpacing.roundedMd,
-              side: BorderSide(color: canClaim ? AppColors.secondary : AppColors.border),
-            ),
-          ),
-          onPressed: canClaim
-              ? () async {
-                  HapticFeedback.heavyImpact();
-                  final success = await ref.read(hunterNotifierProvider.notifier).completeQuest();
-                  if (success && mounted) {
-                    _showQuestCelebrationDialog();
-                  }
-                }
-              : null,
-          child: Text(
-            canClaim ? 'CLAIM QUEST REWARDS (+${quest.rewardXp} EXP)' : 'TRIALS IN PROGRESS',
-            style: AppTypography.labelLarge.copyWith(
-              fontWeight: FontWeight.bold,
-              color: canClaim ? AppColors.white : AppColors.textMuted,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 48,
+          child: PrimaryButton(
+            text: "LOG TODAY'S TRAINING",
+            icon: Icons.fitness_center_rounded,
+            onPressed: () => openTodayTrainingSession(context, ref, quest: quest),
           ),
         ),
-      ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 44,
+          child: SecondaryButton(
+            text: 'REFRESH PROGRESS',
+            icon: Icons.refresh_rounded,
+            onPressed: () async {
+              HapticFeedback.selectionClick();
+              await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
+            },
+          ),
+        ),
+      ],
     );
   }
 

@@ -46,7 +46,11 @@ class AuraApp extends ConsumerWidget {
         );
       case AuthStatus.authenticated:
         final user = authState.user;
-        if (user != null && (user.needsProfileSetup || user.displayName.trim().isEmpty)) {
+        if (user != null &&
+            (user.needsProfileSetup ||
+                user.displayName.trim().isEmpty ||
+                !user.onboardingCompleted ||
+                !user.hasActivePlan)) {
           return const AwakeningOnboardingScreen();
         }
         return const MainNavShell();

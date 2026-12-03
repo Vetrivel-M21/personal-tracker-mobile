@@ -13,8 +13,9 @@ import '../../navigation/screens/main_nav_shell.dart';
 
 class LocationSetupScreen extends ConsumerStatefulWidget {
   final bool isModal;
+  final VoidCallback? onDone;
 
-  const LocationSetupScreen({super.key, this.isModal = false});
+  const LocationSetupScreen({super.key, this.isModal = false, this.onDone});
 
   @override
   ConsumerState<LocationSetupScreen> createState() =>
@@ -117,6 +118,10 @@ class _LocationSetupScreenState extends ConsumerState<LocationSetupScreen> {
   }
 
   void _skipSetup() {
+    if (widget.onDone != null) {
+      widget.onDone!();
+      return;
+    }
     if (widget.isModal) {
       Navigator.of(context).pop();
     } else {

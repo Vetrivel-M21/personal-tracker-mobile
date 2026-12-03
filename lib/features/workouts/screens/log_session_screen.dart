@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../system/providers/hunter_provider.dart';
 import '../models/workout_session.dart';
 import '../models/workout_split.dart';
 import '../providers/workouts_provider.dart';
@@ -577,21 +578,119 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       sets: setsList,
     );
 
-    if (mounted) {
+    if (!mounted) return;
+    if (session != null) {
+      final refreshedQuest =
+          await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
+      if (!mounted) return;
       setState(() => _isSaving = false);
-      if (session != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.primary,
-            content: Text(
-              'Session logged! +50 XP granted for gym consistency.',
-              style: AppTypography.rawOnPrimaryBold,
-            ),
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.primary,
+          content: Text(
+            'Session saved. Quest progress updated.',
+            style: AppTypography.rawOnPrimaryBold,
           ),
-        );
+        ),
+      );
+
+      if (refreshedQuest != null &&
+          !refreshedQuest.isCompleted &&
+          refreshedQuest.allItemsFinished) {
+        await _showClaimQuestDialog(refreshedQuest.rewardXp);
+      }
+
+      if (mounted) {
         Navigator.of(context).pop();
       }
+    } else {
+      setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _showClaimQuestDialog(int rewardXp) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        bool isClaiming = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColors.bgCardSolid,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppSpacing.roundedLg,
+                side: const BorderSide(color: AppColors.secondary, width: 2),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.military_tech, color: AppColors.secondary, size: 28),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'DAILY TRIAL COMPLETE',
+                      style: AppTypography.headingSmall.copyWith(color: AppColors.secondary),
+                    ),
+                  ),
+                ],
+              ),
+              content: Text(
+                'All mandatory trials have been verified from your logged sets. Claim your rewards now (+$rewardXp EXP & stat upgrades).',
+                style: AppTypography.bodyMedium,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isClaiming ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('LATER'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.secondary,
+                    foregroundColor: AppColors.white,
+                  ),
+                  onPressed: isClaiming
+                      ? null
+                      : () async {
+                          HapticFeedback.heavyImpact();
+                          setDialogState(() => isClaiming = true);
+                          final ok = await ref
+                              .read(hunterNotifierProvider.notifier)
+                              .completeQuest();
+                          if (ctx.mounted) {
+                            Navigator.of(ctx).pop();
+                          }
+                          if (ok && mounted) {
+                            final msg = ref.read(hunterNotifierProvider).lastRewardMessage ??
+                                'Quest rewards claimed!';
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: AppColors.secondary,
+                                content: Text(
+                                  msg,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: isClaiming
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
+                        )
+                      : Text('CLAIM (+$rewardXp EXP)'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 }
 

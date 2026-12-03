@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -6,9 +7,16 @@ import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../../widgets/rank_badge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../navigation/screens/main_nav_shell.dart';
+import '../../system/models/hunter_models.dart';
+import '../../system/providers/hunter_provider.dart';
+import '../../system/screens/hunter_quest_screen.dart';
+import '../../workouts/providers/workouts_provider.dart';
+import '../../workouts/screens/log_session_screen.dart';
 import '../services/onboarding_service.dart';
+import 'location_setup_screen.dart';
 
 class AwakeningOnboardingScreen extends ConsumerStatefulWidget {
   const AwakeningOnboardingScreen({super.key});
@@ -25,6 +33,7 @@ class _AwakeningOnboardingScreenState
   bool _isBusy = false;
   String? _error;
   GeneratedPlanModel? _previewPlan;
+  Quest? _firstQuest;
 
   late final TextEditingController _nameController;
   late final TextEditingController _usernameController;
@@ -37,11 +46,12 @@ class _AwakeningOnboardingScreenState
   // 4: Experience
   // 5: Training weekdays + session minutes
   // 6: Equipment
-  // 7: Consent card (before health/injuries)
-  // 8: Integrity check (limitations & health flags)
-  // 9: Red-flag caution (shown only if red flags selected)
-  // 10: Calculating + Plan reveal
-  // 11: Level 1 ceremony
+  // 7: Location (reuses LocationSetupScreen)
+  // 8: Consent card (before health/injuries)
+  // 9: Integrity check (limitations & health flags)
+  // 10: Red-flag caution (shown only if red flags selected)
+  // 11: Calculating + Plan reveal
+  // 12: Daily Awakening Trial Issued (first quest reveal)
 
   @override
   void initState() {
@@ -153,7 +163,7 @@ class _AwakeningOnboardingScreenState
       await ref.read(onboardingServiceProvider).recordConsent(version: 'v1.0');
       if (!mounted) return;
       setState(() => _isBusy = false);
-      await _updateDraft(_draft.copyWith(step: 8, consentRecorded: true));
+      await _updateDraft(_draft.copyWith(step: 9, consentRecorded: true));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -198,16 +208,41 @@ class _AwakeningOnboardingScreenState
     try {
       await ref.read(onboardingServiceProvider).acceptPlan();
       await ref.read(onboardingServiceProvider).clearDraft();
+    } on DioException catch (e) {
       if (!mounted) return;
-      setState(() => _isBusy = false);
-      await _updateDraft(_draft.copyWith(step: 11));
+      final serverMsg = (e.response?.data is Map)
+          ? (e.response!.data as Map)['error']?.toString()
+          : null;
+      setState(() {
+        _isBusy = false;
+        _error = serverMsg != null && serverMsg.isNotEmpty
+            ? 'Could not save plan: $serverMsg'
+            : 'Could not save plan. Please try again.';
+      });
+      return;
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isBusy = false;
         _error = 'Could not save plan. Please try again.';
       });
+      return;
     }
+
+    // Best-effort refresh of workouts & today's quest after plan is saved.
+    Quest? quest;
+    try {
+      await ref.read(workoutsNotifierProvider.notifier).loadWorkoutsData();
+      quest =
+          await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _firstQuest = quest;
+      _isBusy = false;
+    });
+    await _updateDraft(_draft.copyWith(step: 12));
   }
 
   @override
@@ -229,7 +264,7 @@ class _AwakeningOnboardingScreenState
             children: [
               Row(
                 children: [
-                  if (_draft.step > 0 && _draft.step < 11)
+                  if (_draft.step > 0 && _draft.step < 12)
                     IconButton(
                       icon: const Icon(Icons.arrow_back_rounded,
                           color: AppColors.textSecondary),
@@ -237,8 +272,8 @@ class _AwakeningOnboardingScreenState
                       onPressed: _isBusy
                           ? null
                           : () {
-                              final prev = _draft.step == 10 && !_draft.hasRedFlags
-                                  ? 8
+                              final prev = _draft.step == 11 && !_draft.hasRedFlags
+                                  ? 9
                                   : _draft.step - 1;
                               _updateDraft(_draft.copyWith(step: prev));
                             },
@@ -247,7 +282,7 @@ class _AwakeningOnboardingScreenState
                     const SizedBox(width: 48),
                   Expanded(
                     child: LinearProgressIndicator(
-                      value: ((_draft.step + 1) / 12).clamp(0.05, 1.0),
+                      value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
                       backgroundColor: AppColors.surface2,
                       color: AppColors.primary,
                       minHeight: 4,
@@ -255,7 +290,7 @@ class _AwakeningOnboardingScreenState
                   ),
                   const SizedBox(width: 16),
                   Text(
-                    '${_draft.step + 1}/12',
+                    '${_draft.step + 1}/13',
                     style: AppTypography.labelSmall,
                   ),
                 ],
@@ -307,16 +342,18 @@ class _AwakeningOnboardingScreenState
       case 6:
         return _buildStep6Equipment();
       case 7:
-        return _buildStep7Consent();
+        return _buildStep7Location();
       case 8:
-        return _buildStep8HealthCheck();
+        return _buildStep8Consent();
       case 9:
-        return _buildStep9RedFlagCaution();
+        return _buildStep9HealthCheck();
       case 10:
-        return _buildStep10PlanReveal();
+        return _buildStep10RedFlagCaution();
       case 11:
+        return _buildStep11PlanReveal();
+      case 12:
       default:
-        return _buildStep11Level1Ceremony();
+        return _buildStep12TrialIssued();
     }
   }
 
@@ -640,7 +677,54 @@ class _AwakeningOnboardingScreenState
     );
   }
 
-  Widget _buildStep7Consent() {
+  Widget _buildStep7Location() {
+    final user = ref.watch(authNotifierProvider).user;
+    final hasLoc = user?.hasLocation ?? false;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _TypewriterPrompt(text: 'Set your territory for local rankings.'),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          hasLoc
+              ? 'Current territory: ${user!.locationDisplay}'
+              : 'Optional: link your city/region to compete on local leaderboards.',
+          style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        PrimaryButton(
+          text: hasLoc ? 'Update Territory' : 'Set Territory',
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LocationSetupScreen(
+                  isModal: true,
+                  onDone: () => Navigator.of(context).pop(),
+                ),
+              ),
+            );
+            if (mounted) {
+              await _updateDraft(_draft.copyWith(step: 8));
+            }
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (hasLoc)
+          SecondaryButton(
+            text: 'Continue',
+            onPressed: () => _updateDraft(_draft.copyWith(step: 8)),
+          )
+        else
+          TextButton(
+            onPressed: () => _updateDraft(_draft.copyWith(step: 8)),
+            child: const Text('Skip for now'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildStep8Consent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -663,7 +747,7 @@ class _AwakeningOnboardingScreenState
     );
   }
 
-  Widget _buildStep8HealthCheck() {
+  Widget _buildStep9HealthCheck() {
     const lims = [
       ('knee', 'Knee discomfort'),
       ('lower_back', 'Lower back sensitivity'),
@@ -718,9 +802,9 @@ class _AwakeningOnboardingScreenState
         PrimaryButton(
           text: 'Continue',
           onPressed: () {
-            final nextStep = _draft.hasRedFlags ? 9 : 10;
+            final nextStep = _draft.hasRedFlags ? 10 : 11;
             _updateDraft(_draft.copyWith(step: nextStep)).then((_) {
-              if (nextStep == 10) _submitProfileAndGeneratePlan();
+              if (nextStep == 11) _submitProfileAndGeneratePlan();
             });
           },
         ),
@@ -732,7 +816,7 @@ class _AwakeningOnboardingScreenState
               limitations: const [],
               healthFlags: const [],
               clearanceAck: false,
-              step: 10,
+              step: 11,
             )).then((_) => _submitProfileAndGeneratePlan());
           },
         ),
@@ -740,7 +824,7 @@ class _AwakeningOnboardingScreenState
     );
   }
 
-  Widget _buildStep9RedFlagCaution() {
+  Widget _buildStep10RedFlagCaution() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -762,7 +846,7 @@ class _AwakeningOnboardingScreenState
         PrimaryButton(
           text: 'Continue to Plan',
           onPressed: () {
-            _updateDraft(_draft.copyWith(step: 10))
+            _updateDraft(_draft.copyWith(step: 11))
                 .then((_) => _submitProfileAndGeneratePlan());
           },
         ),
@@ -770,7 +854,7 @@ class _AwakeningOnboardingScreenState
     );
   }
 
-  Widget _buildStep10PlanReveal() {
+  Widget _buildStep11PlanReveal() {
     if (_isBusy || _previewPlan == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -847,35 +931,136 @@ class _AwakeningOnboardingScreenState
     );
   }
 
-  Widget _buildStep11Level1Ceremony() {
+  Widget _buildStep12TrialIssued() {
+    final quest = _firstQuest ?? ref.watch(hunterNotifierProvider).todayQuest;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpacing.lg),
-        const SizedBox(
-          width: 96,
-          height: 96,
-          child: CustomPaint(painter: _ERankCrestPainter()),
+        const Center(
+          child: SizedBox(
+            width: 84,
+            height: 84,
+            child: CustomPaint(painter: _ERankCrestPainter()),
+          ),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         Text(
-          'LEVEL 1. Your first trial is ready.',
+          'DAILY AWAKENING TRIAL ISSUED',
+          textAlign: TextAlign.center,
+          style: AppTypography.labelMedium.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          quest?.title ?? 'Level 1 Awakening Trial',
           textAlign: TextAlign.center,
           style: AppTypography.headingLarge,
         ),
+        const SizedBox(height: AppSpacing.md),
+        if (quest != null) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface2,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    RankBadge(rank: quest.rank),
+                    Text(
+                      '+${quest.rewardXp} EXP',
+                      style: AppTypography.labelMedium.copyWith(
+                        color: AppColors.secondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const Divider(color: AppColors.border),
+                const SizedBox(height: AppSpacing.xs),
+                ...quest.items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '• ${item.description}',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ),
+                        Text(
+                          '${item.targetCount} ${item.unit}',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          Text(
+            'Your first daily trial is ready on your Hunter Dashboard.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         PrimaryButton(
-          text: 'START',
-          onPressed: () {
-            Navigator.of(context).pushAndRemoveUntil(
+          text: 'BEGIN QUEST & LOG SESSION',
+          onPressed: () async {
+            final nav = Navigator.of(context);
+            final activeSplit = ref.read(workoutsNotifierProvider).activeSplit;
+            final matchedDay =
+                activeSplit?.findDayForQuest(splitDayId: quest?.splitDayId);
+            await ref.read(authNotifierProvider.notifier).checkAuthStatus();
+            if (!mounted) return;
+            nav.pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const MainNavShell()),
               (_) => false,
             );
+            if (quest != null && quest.isPending) {
+              ref.read(hunterNotifierProvider.notifier).startQuest();
+            }
+            if (activeSplit != null &&
+                matchedDay != null &&
+                !matchedDay.isRest &&
+                matchedDay.exercises.isNotEmpty) {
+              nav.push(
+                MaterialPageRoute(
+                  builder: (_) => LogSessionScreen(
+                    split: activeSplit,
+                    day: matchedDay,
+                  ),
+                ),
+              );
+            } else {
+              nav.push(
+                MaterialPageRoute(builder: (_) => const HunterQuestScreen()),
+              );
+            }
           },
         ),
         const SizedBox(height: AppSpacing.sm),
         TextButton(
-          onPressed: () {
+          onPressed: () async {
+            await ref.read(authNotifierProvider.notifier).checkAuthStatus();
+            if (!mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (_) => const MainNavShell()),
               (_) => false,

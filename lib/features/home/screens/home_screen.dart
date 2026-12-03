@@ -12,6 +12,7 @@ import '../../path/models/ascension_models.dart';
 import '../../path/widgets/tier_crest_painter.dart';
 import '../../system/providers/hunter_provider.dart';
 import '../../system/screens/hunter_quest_screen.dart';
+import '../../system/utils/quest_navigation.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -37,14 +38,16 @@ class HomeScreen extends ConsumerWidget {
     final status = quest?.status ?? 'pending';
 
     final String primaryCtaText;
-    if (status == 'in_progress') {
-      primaryCtaText = 'RESUME';
-    } else if (status == 'completed') {
+    if (status == 'completed') {
       primaryCtaText = 'TRIAL CLEARED (+$rewardXP XP)';
+    } else if (quest != null && quest.allItemsFinished) {
+      primaryCtaText = 'CLAIM REWARDS (+$rewardXP XP)';
+    } else if (status == 'in_progress') {
+      primaryCtaText = 'CONTINUE TRAINING';
     } else if (status == 'failed') {
       primaryCtaText = 'REVIEW TRIAL';
     } else {
-      primaryCtaText = 'START QUEST';
+      primaryCtaText = 'BEGIN TRIAL';
     }
 
     final streak = habitsState.streakStats.currentStreak;
@@ -112,6 +115,26 @@ class HomeScreen extends ConsumerWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (quest != null && quest.isPlanLinked) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.calendar_today_rounded,
+                              size: 13, color: AppColors.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
+                              style: AppTypography.labelSmall.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       exerciseCount > 0
@@ -128,13 +151,34 @@ class HomeScreen extends ConsumerWidget {
                           ? AppIcons.check
                           : AppIcons.challenge,
                       onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const HunterQuestScreen(),
-                          ),
-                        );
+                        if (quest != null &&
+                            quest.isPlanLinked &&
+                            status != 'completed' &&
+                            status != 'failed' &&
+                            !quest.allItemsFinished) {
+                          openTodayTrainingSession(context, ref, quest: quest);
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const HunterQuestScreen(),
+                            ),
+                          );
+                        }
                       },
                     ),
+                    if (quest != null && status != 'completed') ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const HunterQuestScreen(),
+                            ),
+                          );
+                        },
+                        child: const Text('View Trial Details'),
+                      ),
+                    ],
                   ],
                 ),
               ),

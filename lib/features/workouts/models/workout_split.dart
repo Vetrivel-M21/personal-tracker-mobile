@@ -34,6 +34,7 @@ class WorkoutSplitDay {
   final String id;
   final String name;
   final int order;
+  final int? weekday;
   final bool isRest;
   final List<WorkoutSplitExercise> exercises;
 
@@ -41,6 +42,7 @@ class WorkoutSplitDay {
     required this.id,
     required this.name,
     required this.order,
+    this.weekday,
     this.isRest = false,
     required this.exercises,
   });
@@ -51,6 +53,7 @@ class WorkoutSplitDay {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       order: json['order'] as int? ?? 0,
+      weekday: json['weekday'] as int?,
       isRest: json['is_rest'] as bool? ?? false,
       exercises: rawExercises
           .map((e) => WorkoutSplitExercise.fromJson(e as Map<String, dynamic>))
@@ -101,6 +104,28 @@ class WorkoutSplitDetail {
     this.nextDayId,
     required this.days,
   });
+
+  WorkoutSplitDay? findDayForQuest({String? splitDayId}) {
+    if (days.isEmpty) return null;
+    if (splitDayId != null && splitDayId.isNotEmpty) {
+      for (final d in days) {
+        if (d.id == splitDayId) return d;
+      }
+    }
+    final todayWd = DateTime.now().weekday;
+    for (final d in days) {
+      if (d.weekday == todayWd) return d;
+    }
+    if (nextDayId != null) {
+      for (final d in days) {
+        if (d.id == nextDayId) return d;
+      }
+    }
+    for (final d in days) {
+      if (!d.isRest) return d;
+    }
+    return days.first;
+  }
 
   factory WorkoutSplitDetail.fromJson(Map<String, dynamic> json) {
     final rawDays = json['days'] as List<dynamic>? ?? [];

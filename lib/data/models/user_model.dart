@@ -22,6 +22,8 @@ class UserModel {
   final bool isAdmin;
   final bool needsProfileSetup;
   final bool arenaWaitlist;
+  final bool onboardingCompleted;
+  final bool hasActivePlan;
   final String createdAt;
 
   const UserModel({
@@ -48,6 +50,8 @@ class UserModel {
     required this.isAdmin,
     this.needsProfileSetup = false,
     this.arenaWaitlist = false,
+    this.onboardingCompleted = false,
+    this.hasActivePlan = false,
     required this.createdAt,
   });
 
@@ -94,6 +98,8 @@ class UserModel {
       isAdmin: json['is_admin'] as bool? ?? false,
       needsProfileSetup: json['needs_profile_setup'] as bool? ?? false,
       arenaWaitlist: json['arena_waitlist'] as bool? ?? false,
+      onboardingCompleted: json['onboarding_completed'] as bool? ?? false,
+      hasActivePlan: json['has_active_plan'] as bool? ?? false,
       createdAt: json['created_at'] as String? ?? '',
     );
   }
@@ -121,6 +127,8 @@ class UserModel {
       'referral_code': referralCode,
       'is_admin': isAdmin,
       'arena_waitlist': arenaWaitlist,
+      'onboarding_completed': onboardingCompleted,
+      'has_active_plan': hasActivePlan,
       'created_at': createdAt,
     };
   }
