@@ -277,7 +277,11 @@ class _WorkoutSplitsScreenState extends ConsumerState<WorkoutSplitsScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.bgMain,
-                    shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
+                    minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppSpacing.roundedMd),
                   ),
                   onPressed: () => _startSessionForDay(split, day),
                   icon: const Icon(Icons.play_arrow, size: 20),

@@ -7,11 +7,13 @@ import '../core/theme/app_typography.dart';
 class ExpBar extends StatelessWidget {
   final int xpIntoLevel;
   final int xpForNextLevel;
+  final String label;
 
   const ExpBar({
     super.key,
     required this.xpIntoLevel,
     required this.xpForNextLevel,
+    this.label = 'EXP PROGRESS',
   });
 
   @override
@@ -29,8 +31,8 @@ class ExpBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'EXP PROGRESS',
-              style: AppTypography.labelSmall.copyWith(color: AppColors.textSecondary),
+              label,
+              style: AppTypography.hudTag.copyWith(color: AppColors.textSecondary),
             ),
             Text(
               '$xpIntoLevel / $xpForNextLevel XP',
@@ -44,7 +46,7 @@ class ExpBar extends StatelessWidget {
           width: double.infinity,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: AppColors.surface2,
+            color: AppColors.bgMain,
             borderRadius: AppSpacing.roundedFull,
             border: Border.all(color: AppColors.border),
           ),
@@ -58,7 +60,7 @@ class ExpBar extends StatelessWidget {
                 widthFactor: value,
                 child: Container(
                   decoration: const BoxDecoration(
-                    color: AppColors.primary,
+                    gradient: AppColors.cyanActionGradient,
                     borderRadius: AppSpacing.roundedFull,
                   ),
                 ),

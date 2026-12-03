@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_buttons.dart';
+import '../../../widgets/hud_panel.dart';
 import '../../../widgets/rank_badge.dart';
 import '../providers/hunter_provider.dart';
 import '../screens/hunter_quest_screen.dart';
@@ -17,16 +20,17 @@ class HunterQuestCard extends ConsumerWidget {
     final quest = state.todayQuest;
 
     if (state.isLoading && quest == null) {
-      return Container(
-        height: 110,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.bgCardSolid,
-          borderRadius: AppSpacing.roundedLg,
-          border: Border.all(color: AppColors.border),
+      return const HudPanel(
+        useHeroGradient: true,
+        child: SizedBox(
+          height: 120,
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.primary,
+            ),
+          ),
         ),
-        alignment: Alignment.center,
-        child: const CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
       );
     }
 
@@ -38,175 +42,179 @@ class HunterQuestCard extends ConsumerWidget {
     for (final itm in quest.items) {
       if (itm.currentCount >= itm.targetCount) completedCount++;
     }
-    final progress = quest.items.isNotEmpty ? completedCount / quest.items.length : 0.0;
+    final progress =
+        quest.items.isNotEmpty ? completedCount / quest.items.length : 0.0;
+    final estMinutes = (quest.items.length * 7).clamp(10, 60);
+    final canClaim = quest.allItemsFinished && !quest.isCompleted;
 
-    final String subtitleText;
-    final String ctaLabel;
+    final String statusLabel;
+    final String primaryCtaText;
     if (quest.isCompleted) {
-      subtitleText = 'Quest Cleared! Daily trials satisfied.';
-      ctaLabel = 'View Trial';
-    } else if (quest.allItemsFinished) {
-      subtitleText = 'All trials complete — ready to claim!';
-      ctaLabel = 'Claim Rewards';
+      statusLabel = 'TRIAL CLEARED';
+      primaryCtaText = 'TRIAL CLEARED (+${quest.rewardXp} XP)';
+    } else if (canClaim) {
+      statusLabel = 'READY TO CLAIM';
+      primaryCtaText = 'CLAIM REWARDS (+${quest.rewardXp} XP)';
     } else if (quest.isInProgress) {
-      subtitleText = 'Continue Training • $completedCount/${quest.items.length} tasks';
-      ctaLabel = 'Start Session';
+      statusLabel = 'IN PROGRESS';
+      primaryCtaText = 'CONTINUE TRAINING';
+    } else if (quest.isFailed) {
+      statusLabel = 'TRIAL EXPIRED';
+      primaryCtaText = 'REVIEW TRIAL';
     } else {
-      subtitleText = 'Begin Trial • $completedCount/${quest.items.length} tasks';
-      ctaLabel = 'Start Session';
+      statusLabel = 'DAILY TRIAL';
+      primaryCtaText = 'BEGIN TRIAL';
     }
 
-    return InkWell(
-      borderRadius: AppSpacing.roundedLg,
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const HunterQuestScreen()),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: AppColors.bgCardSolid,
-          borderRadius: AppSpacing.roundedLg,
-          border: Border.all(
-            color: quest.isCompleted
-                ? AppColors.success.withValues(alpha: 0.6)
-                : AppColors.primary.withValues(alpha: 0.4),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: quest.isCompleted
-                  ? AppColors.success.withValues(alpha: 0.08)
-                  : AppColors.primary.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: quest.isCompleted
-                            ? AppColors.successMuted
-                            : AppColors.primaryMuted,
-                        borderRadius: AppSpacing.roundedSm,
-                        border: Border.all(
-                          color: quest.isCompleted
-                              ? AppColors.success.withValues(alpha: 0.4)
-                              : AppColors.primary.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Text(
-                        'DAILY QUEST',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: quest.isCompleted ? AppColors.success : AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    RankBadge(rank: quest.rank),
-                  ],
-                ),
-                Text(
-                  '+${quest.rewardXp} XP',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.secondary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              quest.title,
-              style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (quest.isPlanLinked) ...[
-              const SizedBox(height: 4),
+    return HudPanel(
+      useHeroGradient: true,
+      showBrackets: true,
+      bracketColor: quest.isCompleted
+          ? AppColors.success.withValues(alpha: 0.65)
+          : canClaim
+              ? AppColors.rankViolet.withValues(alpha: 0.7)
+              : AppColors.borderStrong,
+      borderColor: quest.isCompleted
+          ? AppColors.success.withValues(alpha: 0.45)
+          : canClaim
+              ? AppColors.rankViolet.withValues(alpha: 0.55)
+              : AppColors.borderStrong,
+      earnedGlowColor: quest.isCompleted
+          ? AppColors.success
+          : canClaim
+              ? AppColors.rankViolet
+              : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Row(
                 children: [
-                  const Icon(Icons.calendar_today_rounded, size: 12, color: AppColors.primary),
-                  const SizedBox(width: 4),
+                  Text(
+                    statusLabel,
+                    style: AppTypography.hudTag.copyWith(
+                      color: quest.isCompleted
+                          ? AppColors.success
+                          : canClaim
+                              ? AppColors.rankViolet
+                              : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  RankBadge(
+                    rank: quest.rank,
+                    isEarned: quest.isCompleted,
+                  ),
+                ],
+              ),
+              Text(
+                '+${quest.rewardXp} XP',
+                style: AppTypography.badge.copyWith(
+                  color: AppColors.gold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            quest.title,
+            style: AppTypography.headingLarge,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          if (quest.isPlanLinked)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    size: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Plan Day: ${quest.linkedDayName ?? quest.title}',
+                      'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
                       style: AppTypography.labelSmall.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
-            ],
-            const SizedBox(height: 4),
-            Text(
-              subtitleText,
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            ClipRRect(
-              borderRadius: AppSpacing.roundedSm,
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: AppColors.bgMain,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  quest.isCompleted ? AppColors.success : AppColors.primary,
-                ),
+          Text(
+            quest.isCompleted
+                ? 'All mandatory trials fulfilled.'
+                : '$completedCount/${quest.items.length} tasks • ~$estMinutes min',
+            style: AppTypography.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ClipRRect(
+            borderRadius: AppSpacing.roundedFull,
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: AppColors.bgMain,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                quest.isCompleted ? AppColors.success : AppColors.primary,
               ),
             ),
-            if (!quest.isCompleted) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        quest.allItemsFinished ? AppColors.secondary : AppColors.primary,
-                    foregroundColor:
-                        quest.allItemsFinished ? AppColors.white : AppColors.bgMain,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    minimumSize: const Size(0, 34),
-                    shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
-                  ),
-                  onPressed: () {
-                    if (quest.allItemsFinished) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const HunterQuestScreen()),
-                      );
-                    } else {
-                      openTodayTrainingSession(context, ref, quest: quest);
-                    }
-                  },
-                  icon: Icon(
-                    quest.allItemsFinished
-                        ? Icons.military_tech_rounded
-                        : Icons.play_arrow_rounded,
-                    size: 16,
-                  ),
-                  label: Text(
-                    ctaLabel,
-                    style: AppTypography.labelSmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: quest.allItemsFinished ? AppColors.white : AppColors.bgMain,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AppPulse(
+            active: canClaim,
+            child: PrimaryButton(
+              text: primaryCtaText,
+              icon: quest.isCompleted
+                  ? Icons.check_circle_outline_rounded
+                  : canClaim
+                      ? Icons.military_tech_rounded
+                      : Icons.play_arrow_rounded,
+              onPressed: () {
+                if (quest.isPlanLinked &&
+                    !quest.isCompleted &&
+                    !quest.isFailed &&
+                    !canClaim) {
+                  openTodayTrainingSession(context, ref, quest: quest);
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HunterQuestScreen(),
                     ),
+                  );
+                }
+              },
+            ),
+          ),
+          if (!quest.isCompleted) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const HunterQuestScreen(),
+                    ),
+                  );
+                },
+                child: Text(
+                  'View Mission Briefing',
+                  style: AppTypography.labelMedium.copyWith(
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

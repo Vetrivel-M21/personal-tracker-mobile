@@ -171,3 +171,66 @@ class AppCountUpText extends StatelessWidget {
   }
 }
 
+/// Gentle GPU-only scale pulse for claimable rewards or active timers.
+class AppPulse extends StatefulWidget {
+  final Widget child;
+  final bool active;
+  final double maxScale;
+
+  const AppPulse({
+    super.key,
+    required this.child,
+    this.active = true,
+    this.maxScale = 1.025,
+  });
+
+  @override
+  State<AppPulse> createState() => _AppPulseState();
+}
+
+class _AppPulseState extends State<AppPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _scale = Tween<double>(begin: 1.0, end: widget.maxScale).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    if (widget.active) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppPulse oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    } else if (!widget.active && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active || AppMotion.reduceMotion(context)) {
+      return widget.child;
+    }
+    return ScaleTransition(scale: _scale, child: widget.child);
+  }
+}
+

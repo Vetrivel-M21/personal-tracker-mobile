@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_buttons.dart';
 import '../../../widgets/exp_bar.dart';
+import '../../../widgets/hud_panel.dart';
 import '../../../widgets/level_badge.dart';
 import '../../../widgets/rank_badge.dart';
 import '../models/hunter_models.dart';
@@ -23,36 +26,45 @@ class HunterProfileScreen extends ConsumerWidget {
         title: Text('HUNTER STATUS', style: AppTypography.headingMedium),
       ),
       body: state.isLoading && profile == null
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.primary))
           : profile == null
               ? _buildError(ref)
               : RefreshIndicator(
                   color: AppColors.primary,
-                  onRefresh: () async => ref.read(hunterNotifierProvider.notifier).load(),
+                  onRefresh: () async =>
+                      ref.read(hunterNotifierProvider.notifier).load(),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Hunter Identification Card
-                        _buildHunterIDCard(profile),
+                        AppStaggeredEntrance(
+                          index: 0,
+                          child: _buildHunterIDCard(profile),
+                        ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // System Stats Parameters
-                        _buildStatsParametersCard(profile.stats),
+                        AppStaggeredEntrance(
+                          index: 1,
+                          child: _buildStatsParametersCard(context, profile.stats),
+                        ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // Streak Shields & Protection
-                        _buildShieldsCard(profile.stats.streakShields),
+                        AppStaggeredEntrance(
+                          index: 2,
+                          child: _buildShieldsCard(profile.stats.streakShields),
+                        ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // Unlocked Titles
-                        _buildTitlesCard(profile.titles, profile.activeTitle),
+                        AppStaggeredEntrance(
+                          index: 3,
+                          child: _buildTitlesCard(
+                              profile.titles, profile.activeTitle),
+                        ),
                         const SizedBox(height: AppSpacing.lg),
-
-                        // Recent XP Ledger Timeline
-                        _buildXPEventsLedger(profile.recentXpEvents),
+                        AppStaggeredEntrance(
+                          index: 4,
+                          child: _buildXPEventsLedger(profile.recentXpEvents),
+                        ),
                         const SizedBox(height: 40),
                       ],
                     ),
@@ -62,52 +74,48 @@ class HunterProfileScreen extends ConsumerWidget {
   }
 
   Widget _buildHunterIDCard(HunterProfile profile) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.1),
-            blurRadius: 18,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return HudPanel(
+      useHeroGradient: true,
+      showBrackets: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  LevelBadge(level: profile.level),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(profile.name, style: AppTypography.headingMedium),
-                ],
-              ),
+              Text('HUNTER IDENTIFICATION', style: AppTypography.hudTag),
               RankBadge(rank: profile.rank),
             ],
           ),
-          if (profile.activeTitle != null) ...[
-            const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              LevelBadge(level: profile.level),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  profile.name,
+                  style: AppTypography.headingLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          if (profile.activeTitle != null &&
+              profile.activeTitle!.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.secondaryMuted,
+                color: AppColors.gold.withValues(alpha: 0.14),
                 borderRadius: AppSpacing.roundedSm,
-                border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.45)),
               ),
               child: Text(
-                'TITLE: ${profile.activeTitle!.toUpperCase()}',
-                style: AppTypography.labelSmall.copyWith(
-                  color: AppColors.secondary,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
+                'TITLE • ${profile.activeTitle!.toUpperCase()}',
+                style: AppTypography.hudTag.copyWith(color: AppColors.gold),
               ),
             ),
           ],
@@ -121,39 +129,58 @@ class HunterProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatsParametersCard(HunterStats stats) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _buildStatsParametersCard(BuildContext context, HunterStats stats) {
+    return HudPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.bolt, color: AppColors.primary, size: 20),
-              const SizedBox(width: 8),
-              Text('HUNTER PARAMETERS', style: AppTypography.titleMedium),
-            ],
+          Text('HUNTER PARAMETERS', style: AppTypography.hudTag),
+          const SizedBox(height: AppSpacing.md),
+          _buildStatMeterRow(
+            context,
+            'STRENGTH (STR)',
+            stats.str,
+            AppColors.danger,
+            Icons.fitness_center_rounded,
           ),
           const SizedBox(height: AppSpacing.md),
-          _buildStatMeterRow('STRENGTH (STR)', stats.str, AppColors.danger, Icons.fitness_center),
-          const SizedBox(height: AppSpacing.sm),
-          _buildStatMeterRow('AGILITY (AGI)', stats.agi, AppColors.primary, Icons.directions_run),
-          const SizedBox(height: AppSpacing.sm),
-          _buildStatMeterRow('VITALITY (VIT)', stats.vit, AppColors.success, Icons.favorite),
-          const SizedBox(height: AppSpacing.sm),
-          _buildStatMeterRow('ENDURANCE (END)', stats.end, AppColors.warning, Icons.battery_charging_full),
+          _buildStatMeterRow(
+            context,
+            'AGILITY (AGI)',
+            stats.agi,
+            AppColors.primary,
+            Icons.directions_run_rounded,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildStatMeterRow(
+            context,
+            'VITALITY (VIT)',
+            stats.vit,
+            AppColors.success,
+            Icons.favorite_rounded,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildStatMeterRow(
+            context,
+            'ENDURANCE (END)',
+            stats.end,
+            AppColors.gold,
+            Icons.bolt_rounded,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildStatMeterRow(String label, int value, Color color, IconData icon) {
-    final progress = (value / 100.0).clamp(0.1, 1.0);
+  Widget _buildStatMeterRow(
+    BuildContext context,
+    String label,
+    int value,
+    Color color,
+    IconData icon,
+  ) {
+    final progress = (value / 100.0).clamp(0.08, 1.0);
+    final reduce = AppMotion.reduceMotion(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,25 +190,48 @@ class HunterProfileScreen extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 6),
-                Text(label, style: AppTypography.labelSmall.copyWith(fontSize: 11)),
+                Icon(icon, size: 15, color: color),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  label,
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
-            Text(
-              '$value',
-              style: AppTypography.labelMedium.copyWith(color: color, fontWeight: FontWeight.bold),
+            AppCountUpText(
+              target: value,
+              style: AppTypography.badge.copyWith(color: color, fontSize: 13),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: AppSpacing.roundedSm,
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: AppColors.bgMain,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
+        const SizedBox(height: 6),
+        Container(
+          height: 7,
+          width: double.infinity,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.bgMain,
+            borderRadius: AppSpacing.roundedFull,
+            border: Border.all(color: AppColors.borderSubtle),
+          ),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.0, end: progress),
+            duration: reduce ? Duration.zero : AppMotion.ring,
+            curve: Curves.easeOutCubic,
+            builder: (context, val, _) {
+              return FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: val,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: AppSpacing.roundedFull,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
@@ -189,36 +239,35 @@ class HunterProfileScreen extends ConsumerWidget {
   }
 
   Widget _buildShieldsCard(int shields) {
-    return Container(
+    return HudPanel(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.primaryMuted,
-              borderRadius: AppSpacing.roundedSm,
+              color: AppColors.surface2,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(color: AppColors.border),
             ),
-            child: const Icon(Icons.shield, color: AppColors.primary, size: 28),
+            child: const Icon(Icons.shield_rounded,
+                color: AppColors.gold, size: 26),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('STREAK SHIELDS', style: AppTypography.labelSmall),
+                Text('STREAK SHIELDS', style: AppTypography.hudTag),
+                const SizedBox(height: 2),
                 Text(
                   '$shields Shield${shields == 1 ? "" : "s"} Banked',
-                  style: AppTypography.titleMedium.copyWith(color: AppColors.textPrimary),
+                  style: AppTypography.titleMedium,
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  'Automatically absorbs 1 missed daily quest to prevent streak reset.',
-                  style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted, fontSize: 11),
+                  'Automatically absorbs 1 missed daily trial to protect your streak.',
+                  style: AppTypography.bodySmall,
                 ),
               ],
             ),
@@ -229,31 +278,23 @@ class HunterProfileScreen extends ConsumerWidget {
   }
 
   Widget _buildTitlesCard(List<UserTitle> titles, String? activeTitle) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
+    return HudPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.workspace_premium, color: AppColors.secondary, size: 20),
-              const SizedBox(width: 8),
-              Text('UNLOCKED TITLES', style: AppTypography.titleMedium),
+              const Icon(Icons.workspace_premium_rounded,
+                  color: AppColors.gold, size: 18),
+              const SizedBox(width: AppSpacing.sm),
+              Text('UNLOCKED TITLES', style: AppTypography.hudTag),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           if (titles.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Text(
-                'Complete daily trials or rank up to unlock hunter titles.',
-                style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
-              ),
+            Text(
+              'Complete daily trials or rank up to unlock hunter titles.',
+              style: AppTypography.bodySmall,
             )
           else
             Wrap(
@@ -262,26 +303,35 @@ class HunterProfileScreen extends ConsumerWidget {
               children: titles.map((t) {
                 final isActive = t.titleName == activeTitle;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isActive ? AppColors.secondaryMuted : AppColors.bgMain,
+                    color: isActive
+                        ? AppColors.gold.withValues(alpha: 0.14)
+                        : AppColors.surface2,
                     borderRadius: AppSpacing.roundedSm,
                     border: Border.all(
-                      color: isActive ? AppColors.secondary : AppColors.border,
+                      color: isActive
+                          ? AppColors.gold.withValues(alpha: 0.6)
+                          : AppColors.border,
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (isActive) ...[
-                        const Icon(Icons.check, size: 12, color: AppColors.secondary),
+                        const Icon(Icons.check_rounded,
+                            size: 13, color: AppColors.gold),
                         const SizedBox(width: 4),
                       ],
                       Text(
                         t.titleName,
                         style: AppTypography.labelSmall.copyWith(
-                          color: isActive ? AppColors.secondary : AppColors.textSecondary,
-                          fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                          color: isActive
+                              ? AppColors.gold
+                              : AppColors.textSecondary,
+                          fontWeight:
+                              isActive ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -295,29 +345,22 @@ class HunterProfileScreen extends ConsumerWidget {
   }
 
   Widget _buildXPEventsLedger(List<XPEvent> events) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: AppColors.border),
-      ),
+    return HudPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.history, color: AppColors.textMuted, size: 20),
-              const SizedBox(width: 8),
-              Text('SYSTEM EXP LEDGER', style: AppTypography.titleMedium),
+              const Icon(Icons.history_rounded,
+                  color: AppColors.textMuted, size: 18),
+              const SizedBox(width: AppSpacing.sm),
+              Text('SYSTEM EXP LEDGER', style: AppTypography.hudTag),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           if (events.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Text('No recorded EXP transactions yet.', style: AppTypography.bodySmall),
-            )
+            Text('No recorded EXP transactions yet.',
+                style: AppTypography.bodySmall)
           else
             ...events.map((ev) {
               return Padding(
@@ -325,24 +368,31 @@ class HunterProfileScreen extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ev.source.toUpperCase(),
-                          style: AppTypography.labelSmall.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          ev.createdAt,
-                          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted, fontSize: 10),
-                        ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ev.source.toUpperCase(),
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            ev.createdAt,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     Text(
                       '+${ev.amount} EXP',
-                      style: AppTypography.labelMedium.copyWith(
+                      style: AppTypography.badge.copyWith(
                         color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
@@ -356,18 +406,27 @@ class HunterProfileScreen extends ConsumerWidget {
 
   Widget _buildError(WidgetRef ref) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.danger, size: 40),
-          const SizedBox(height: 12),
-          Text('Failed to load Hunter Profile', style: AppTypography.titleMedium),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => ref.read(hunterNotifierProvider.notifier).load(),
-            child: const Text('Retry'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: HudPanel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded,
+                  color: AppColors.danger, size: 40),
+              const SizedBox(height: AppSpacing.md),
+              Text('Failed to load Hunter Profile',
+                  style: AppTypography.headingMedium),
+              const SizedBox(height: AppSpacing.md),
+              SecondaryButton(
+                text: 'Retry',
+                icon: Icons.refresh_rounded,
+                onPressed: () =>
+                    ref.read(hunterNotifierProvider.notifier).load(),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

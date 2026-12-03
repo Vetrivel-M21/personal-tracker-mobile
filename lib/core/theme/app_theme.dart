@@ -86,7 +86,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
+          minimumSize: const Size(64, AppSpacing.minTouchTarget),
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           textStyle: AppTypography.button,
@@ -97,7 +97,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
+          minimumSize: const Size(64, AppSpacing.minTouchTarget),
           foregroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.borderStrong, width: 1),
           textStyle: AppTypography.button,

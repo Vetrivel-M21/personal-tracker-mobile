@@ -8,6 +8,12 @@ class AppConfig {
     defaultValue: 'https://aurafits.arminfo.in',
   );
 
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '91550463965-d7nm88c4spr10u04g0rk601hsmacvi3o.apps.googleusercontent.com',
+  );
+
   static const String appName = 'Aura';
   static const String clientHeaderValue = 'mobile';
 }

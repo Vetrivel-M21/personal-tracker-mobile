@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../widgets/app_buttons.dart';
 import '../../../widgets/exp_bar.dart';
+import '../../../widgets/hud_panel.dart';
+import '../../../widgets/level_badge.dart';
+import '../../../widgets/rank_badge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../habits/providers/habits_provider.dart';
 import '../../path/models/ascension_models.dart';
 import '../../path/widgets/tier_crest_painter.dart';
 import '../../system/providers/hunter_provider.dart';
-import '../../system/screens/hunter_quest_screen.dart';
-import '../../system/utils/quest_navigation.dart';
+import '../../system/screens/hunter_profile_screen.dart';
+import '../../system/widgets/hunter_quest_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -31,245 +34,234 @@ class HomeScreen extends ConsumerWidget {
     final xpNext = user?.xpForNextLevel ?? totalXPForLevel(level + 1);
 
     final quest = hunterState.todayQuest;
-    final questTitle = quest?.title ?? 'Today\'s Trial';
-    final exerciseCount = quest?.items.length ?? 0;
-    final estMinutes = (exerciseCount * 7).clamp(10, 60);
-    final rewardXP = quest?.rewardXp ?? (100 + level * 10);
     final status = quest?.status ?? 'pending';
-
-    final String primaryCtaText;
-    if (status == 'completed') {
-      primaryCtaText = 'TRIAL CLEARED (+$rewardXP XP)';
-    } else if (quest != null && quest.allItemsFinished) {
-      primaryCtaText = 'CLAIM REWARDS (+$rewardXP XP)';
-    } else if (status == 'in_progress') {
-      primaryCtaText = 'CONTINUE TRAINING';
-    } else if (status == 'failed') {
-      primaryCtaText = 'REVIEW TRIAL';
-    } else {
-      primaryCtaText = 'BEGIN TRIAL';
-    }
-
     final streak = habitsState.streakStats.currentStreak;
     final shields = habitsState.streakStats.shieldsRemaining;
 
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            104,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Block 1: Compact Header (Crest, Lv n - Rank Name, XP bar)
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.surface1,
-                  borderRadius: AppSpacing.roundedLg,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        TierCrestWidget(level: level, size: 42),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            'Lv $level - ${tier.rank} ${tier.name}',
-                            style: AppTypography.headingMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            await ref.read(hunterNotifierProvider.notifier).load();
+            await ref.read(authNotifierProvider.notifier).checkAuthStatus();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              104,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Block 1: System Status Hero (tap to inspect Hunter HUD)
+                AppStaggeredEntrance(
+                  index: 0,
+                  child: AppPressable(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const HunterProfileScreen(),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    ExpBar(xpIntoLevel: xpInto, xpForNextLevel: xpNext),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Block 2: Hero Today's Quest Card (ONE primary button)
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                decoration: BoxDecoration(
-                  color: AppColors.surface1,
-                  borderRadius: AppSpacing.roundedLg,
-                  border: Border.all(color: AppColors.borderStrong),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      questTitle,
-                      style: AppTypography.headingLarge,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (quest != null && quest.isPlanLinked) ...[
-                      const SizedBox(height: 6),
-                      Row(
+                      );
+                    },
+                    child: HudPanel(
+                      useHeroGradient: true,
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(Icons.calendar_today_rounded,
-                              size: 13, color: AppColors.primary),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
+                          Row(
+                            children: [
+                              TierCrestWidget(level: level, size: 42),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'SYSTEM STATUS',
+                                      style: AppTypography.hudTag,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${user?.displayName ?? 'Hunter'} • ${tier.name}',
+                                      style: AppTypography.headingMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  LevelBadge(level: level),
+                                  const SizedBox(height: 4),
+                                  RankBadge(rank: tier.rank),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ExpBar(
+                            xpIntoLevel: xpInto,
+                            xpForNextLevel: xpNext,
+                            label: 'ASCENSION EXP',
                           ),
                         ],
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      exerciseCount > 0
-                          ? '$exerciseCount exercises • ~$estMinutes min • +$rewardXP XP'
-                          : 'Daily trial ready • +$rewardXP XP',
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    PrimaryButton(
-                      text: primaryCtaText,
-                      icon: status == 'completed'
-                          ? AppIcons.check
-                          : AppIcons.challenge,
-                      onPressed: () {
-                        if (quest != null &&
-                            quest.isPlanLinked &&
-                            status != 'completed' &&
-                            status != 'failed' &&
-                            !quest.allItemsFinished) {
-                          openTodayTrainingSession(context, ref, quest: quest);
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const HunterQuestScreen(),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    if (quest != null && status != 'completed') ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const HunterQuestScreen(),
-                            ),
-                          );
-                        },
-                        child: const Text('View Trial Details'),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.lg),
 
-              // Block 3: Week Strip (7 day dots, streak flame, shields)
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.surface1,
-                  borderRadius: AppSpacing.roundedLg,
-                  border: Border.all(color: AppColors.border),
+                // Block 2: Hero Today's Trial Card (single primary CTA)
+                const AppStaggeredEntrance(
+                  index: 1,
+                  child: HunterQuestCard(),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: AppSpacing.lg),
+
+                // Block 3: Bento Discipline Strip (Streak & Shields + 7-day dots)
+                AppStaggeredEntrance(
+                  index: 2,
+                  child: HudPanel(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           children: [
-                            const Icon(AppIcons.flame,
-                                size: 18, color: AppColors.gold),
-                            const SizedBox(width: 6),
-                            Text(
-                              '$streak day streak',
-                              style: AppTypography.headingSmall,
+                            Expanded(
+                              child: _BentoMetricTile(
+                                icon: AppIcons.flame,
+                                iconColor: AppColors.gold,
+                                value: '$streak',
+                                label: 'DAY STREAK',
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: _BentoMetricTile(
+                                icon: Icons.shield_outlined,
+                                iconColor: AppColors.textSecondary,
+                                value: '$shields',
+                                label: 'SHIELDS',
+                              ),
                             ),
                           ],
                         ),
-                        Row(
-                          children: [
-                            const Icon(Icons.shield_outlined,
-                                size: 16, color: AppColors.primary),
-                            const SizedBox(width: 4),
-                            Text(
-                              '$shields shields',
-                              style: AppTypography.bodySmall,
-                            ),
-                          ],
-                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _WeekDotsStrip(todayCompleted: status == 'completed'),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    _WeekDotsStrip(todayCompleted: status == 'completed'),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.xl),
 
-              // Below the fold: Next on the path (next 3 levels)
-              Text('NEXT ON THE PATH', style: AppTypography.labelSmall),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.surface1,
-                  borderRadius: AppSpacing.roundedMd,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: List.generate(3, (i) {
-                    final targetLvl = (level + 1 + i).clamp(1, 99);
-                    final t = tierForLevel(targetLvl);
-                    final rem = (totalXPForLevel(targetLvl) - xp)
-                        .clamp(0, totalXPForLevel(targetLvl));
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          TierCrestWidget(level: targetLvl, size: 28),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'Level $targetLvl (${t.rank} ${t.name})',
-                              style: AppTypography.bodyMedium,
-                            ),
-                          ),
-                          Text(
-                            '$rem XP',
-                            style: AppTypography.labelSmall,
-                          ),
-                        ],
+                // Block 4: Next on the Path (next 3 milestones)
+                AppStaggeredEntrance(
+                  index: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('NEXT ON THE PATH', style: AppTypography.hudTag),
+                      const SizedBox(height: AppSpacing.sm),
+                      HudPanel(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: Column(
+                          children: List.generate(3, (i) {
+                            final targetLvl = (level + 1 + i).clamp(1, 99);
+                            final t = tierForLevel(targetLvl);
+                            final rem = (totalXPForLevel(targetLvl) - xp)
+                                .clamp(0, totalXPForLevel(targetLvl));
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  TierCrestWidget(level: targetLvl, size: 28),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      'Level $targetLvl • ${t.rank} ${t.name}',
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '$rem XP',
+                                    style: AppTypography.badge.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
                       ),
-                    );
-                  }),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BentoMetricTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String label;
+
+  const _BentoMetricTile({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface2,
+        borderRadius: AppSpacing.roundedMd,
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: iconColor),
+          const SizedBox(width: AppSpacing.sm),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: AppTypography.statNumber.copyWith(fontSize: 18),
+              ),
+              Text(label, style: AppTypography.hudTag),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -287,41 +279,43 @@ class _WeekDotsStrip extends StatelessWidget {
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(7, (idx) {
-        final wd = idx + 1;
+      children: List.generate(7, (i) {
+        final wd = i + 1;
         final isToday = wd == todayWd;
-        final isDone = isToday && todayCompleted;
-        final isPast = wd < todayWd;
-
-        Color bg = AppColors.surface2;
-        Color border = AppColors.border;
-        if (isDone) {
-          bg = AppColors.success;
-          border = AppColors.success;
-        } else if (isToday) {
-          bg = AppColors.primaryMuted;
-          border = AppColors.primary;
-        } else if (isPast) {
-          bg = AppColors.surface2;
-          border = AppColors.borderStrong;
-        }
-
+        final done = isToday && todayCompleted;
         return Column(
           children: [
             Container(
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: bg,
                 shape: BoxShape.circle,
-                border: Border.all(color: border, width: isToday ? 2 : 1),
+                color: done
+                    ? AppColors.gold.withValues(alpha: 0.18)
+                    : isToday
+                        ? AppColors.surface3
+                        : AppColors.surface2,
+                border: Border.all(
+                  color: done
+                      ? AppColors.gold
+                      : isToday
+                          ? AppColors.borderStrong
+                          : AppColors.borderSubtle,
+                ),
               ),
-              child: isDone
-                  ? const Icon(AppIcons.check, size: 14, color: AppColors.bgMain)
-                  : null,
+              alignment: Alignment.center,
+              child: done
+                  ? const Icon(Icons.check_rounded,
+                      size: 14, color: AppColors.gold)
+                  : Text(
+                      labels[i],
+                      style: AppTypography.labelSmall.copyWith(
+                        color: isToday
+                            ? AppColors.textPrimary
+                            : AppColors.textMuted,
+                      ),
+                    ),
             ),
-            const SizedBox(height: 4),
-            Text(labels[idx], style: AppTypography.labelSmall),
           ],
         );
       }),

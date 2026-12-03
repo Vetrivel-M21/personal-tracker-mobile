@@ -281,17 +281,22 @@ class _AwakeningOnboardingScreenState
                   else
                     const SizedBox(width: 48),
                   Expanded(
-                    child: LinearProgressIndicator(
-                      value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
-                      backgroundColor: AppColors.surface2,
-                      color: AppColors.primary,
-                      minHeight: 4,
+                    child: ClipRRect(
+                      borderRadius: AppSpacing.roundedFull,
+                      child: LinearProgressIndicator(
+                        value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
+                        backgroundColor: AppColors.surface2,
+                        color: AppColors.primary,
+                        minHeight: 5,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
                   Text(
-                    '${_draft.step + 1}/13',
-                    style: AppTypography.labelSmall,
+                    '${(_draft.step + 1).toString().padLeft(2, '0')} / 13',
+                    style: AppTypography.hudTag.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -967,7 +972,9 @@ class _AwakeningOnboardingScreenState
             decoration: BoxDecoration(
               color: AppColors.surface2,
               borderRadius: AppSpacing.roundedMd,
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+              border: Border.all(
+                  color: AppColors.rankViolet.withValues(alpha: 0.5)),
+              boxShadow: [AppColors.earnedGlow(AppColors.rankViolet)],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -975,12 +982,11 @@ class _AwakeningOnboardingScreenState
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    RankBadge(rank: quest.rank),
+                    RankBadge(rank: quest.rank, isEarned: true),
                     Text(
                       '+${quest.rewardXp} EXP',
-                      style: AppTypography.labelMedium.copyWith(
-                        color: AppColors.secondary,
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.badge.copyWith(
+                        color: AppColors.gold,
                       ),
                     ),
                   ],

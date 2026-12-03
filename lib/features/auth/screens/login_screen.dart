@@ -210,12 +210,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   SecondaryButton(
                     text: 'SIGN IN WITH GOOGLE',
                     icon: Icons.g_mobiledata,
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Google Sign-In ready for native credentials.'),
-                        ),
-                      );
+                    isLoading: isLoading,
+                    onPressed: () async {
+                      final ok = await ref
+                          .read(authNotifierProvider.notifier)
+                          .signInWithGoogle();
+                      if (!ok && mounted) {
+                        final authErr = ref.read(authNotifierProvider);
+                        if (authErr.status == AuthStatus.error &&
+                            authErr.errorMessage != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(authErr.errorMessage!),
+                              backgroundColor: AppColors.danger,
+                            ),
+                          );
+                        }
+                      }
                     },
                   ),
                   const SizedBox(height: AppSpacing.xxl),

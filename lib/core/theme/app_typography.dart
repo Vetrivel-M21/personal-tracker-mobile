@@ -133,6 +133,24 @@ class AppTypography {
     height: 1.25,
   ).copyWith(fontFamilyFallback: fontFallbacks, fontFeatures: tabularFeatures);
 
+  // HUD / System Micro-Tags (uppercase section & status labels)
+  static TextStyle hudTag = GoogleFonts.inter(
+    fontSize: 10,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.4,
+    color: AppColors.textSecondary,
+    height: 1.2,
+  ).copyWith(fontFamilyFallback: fontFallbacks);
+
+  // Tabular Countdown / Rest Timer Readout
+  static TextStyle monoTimer = GoogleFonts.inter(
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.5,
+    color: AppColors.textPrimary,
+    height: 1.2,
+  ).copyWith(fontFamilyFallback: fontFallbacks, fontFeatures: tabularFeatures);
+
   // Tokenized inline styles (Phase 1 cleanup, now inheriting Inter + Tamil fallback)
   static TextStyle get rawOnPrimary => button.copyWith(color: AppColors.onPrimary);
   static TextStyle get rawOnPrimaryBold =>

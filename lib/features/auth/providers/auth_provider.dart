@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../data/models/user_model.dart';
@@ -195,6 +197,34 @@ class AuthNotifier extends StateNotifier<AuthState> {
       code: code,
       newPassword: newPassword,
     );
+  }
+
+  Future<bool> signInWithGoogle() async {
+    state = const AuthState.loading();
+    lastErrorCode = null;
+    try {
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: AppConfig.googleServerClientId,
+      );
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        state = const AuthState.unauthenticated();
+        return false;
+      }
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        state = const AuthState.error(
+          'Google Sign-In did not return an ID token. Configure a Web OAuth Client ID for GOOGLE_SERVER_CLIENT_ID.',
+        );
+        return false;
+      }
+      return await loginWithGoogle(idToken);
+    } catch (e) {
+      state = AuthState.error('Google Sign-In failed: $e');
+      return false;
+    }
   }
 
   Future<bool> loginWithGoogle(String credential) async {
