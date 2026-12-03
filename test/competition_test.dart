@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:personal_tracker_mobile/core/config/feature_flags_provider.dart';
+import 'package:personal_tracker_mobile/core/network/api_client.dart';
+import 'package:personal_tracker_mobile/core/storage/secure_storage_service.dart';
 import 'package:personal_tracker_mobile/data/models/competition_models.dart';
 import 'package:personal_tracker_mobile/data/models/user_model.dart';
 import 'package:personal_tracker_mobile/features/competition/screens/leaderboard_screen.dart';
@@ -10,6 +13,15 @@ import 'package:personal_tracker_mobile/features/onboarding/screens/location_set
 void main() {
   Widget buildTestableWidget(Widget child) {
     return ProviderScope(
+      overrides: [
+        featureFlagsProvider.overrideWith(
+          (ref) => FeatureFlagsNotifier(
+            apiClient: ApiClient(storage: SecureStorageService()),
+            storage: SecureStorageService(),
+            autoLoad: false,
+          )..state = const FeatureFlags(competition: true, aiCounter: true),
+        ),
+      ],
       child: MaterialApp(
         home: child,
       ),

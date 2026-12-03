@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/feature_flags_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -15,8 +16,10 @@ import '../../auth/providers/auth_provider.dart';
 import '../../competition/providers/competition_provider.dart';
 import '../../habits/providers/habits_provider.dart';
 import '../../onboarding/screens/location_setup_screen.dart';
+import '../../path/widgets/tier_crest_painter.dart';
 import '../../sharing/services/invite_link_service.dart';
 import '../../sharing/services/share_card_service.dart';
+import '../../workouts/screens/plan_settings_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -231,10 +234,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final flags = ref.watch(featureFlagsProvider);
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
-    final leaderboardState = ref.watch(leaderboardNotifierProvider);
-    final myRank = leaderboardState.data?.myRank;
+    final leaderboardState =
+        flags.competition ? ref.watch(leaderboardNotifierProvider) : null;
+    final myRank = leaderboardState?.data?.myRank;
     final habitsState = ref.watch(habitsNotifierProvider);
     final streakStats = habitsState.streakStats;
 
@@ -284,16 +289,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 36,
-                    backgroundColor: AppColors.surface2,
-                    child: Text(
-                      displayName.isNotEmpty ? displayName[0].toUpperCase() : 'H',
-                      style: AppTypography.displayMedium.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
+                  TierCrestWidget(level: level, size: 72),
                   const SizedBox(height: AppSpacing.md),
                   Text(displayName, style: AppTypography.headingLarge),
                   if (username.isNotEmpty) ...[
@@ -303,8 +299,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: AppTypography.bodySmall.copyWith(color: AppColors.primary),
                     ),
                   ],
-                  const SizedBox(height: 2),
-                  Text(locationDisplay, style: AppTypography.bodySmall),
+                  if (flags.competition) ...[
+                    const SizedBox(height: 2),
+                    Text(locationDisplay, style: AppTypography.bodySmall),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -372,59 +370,61 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             const SizedBox(height: AppSpacing.xl),
 
-            // Territory Card
-            Text('ASSIGNED TERRITORY', style: AppTypography.labelSmall),
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: AppColors.surface1,
-                borderRadius: AppSpacing.roundedMd,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  const Icon(AppIcons.location, color: AppColors.primary, size: 22),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$area, $district',
-                          style: AppTypography.headingSmall.copyWith(
-                            color: AppColors.textPrimary,
+            if (flags.competition) ...[
+              // Territory Card
+              Text('ASSIGNED TERRITORY', style: AppTypography.labelSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface1,
+                  borderRadius: AppSpacing.roundedMd,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(AppIcons.location, color: AppColors.primary, size: 22),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$area, $district',
+                            style: AppTypography.headingSmall.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
                           ),
-                        ),
-                        Text(stateName, style: AppTypography.bodySmall),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: AppSpacing.minTouchTarget,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(84, AppSpacing.minTouchTarget),
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.borderStrong),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppSpacing.roundedMd,
-                        ),
+                          Text(stateName, style: AppTypography.bodySmall),
+                        ],
                       ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const LocationSetupScreen(isModal: true),
-                          ),
-                        );
-                      },
-                      child: const Text('Change'),
                     ),
-                  ),
-                ],
+                    SizedBox(
+                      height: AppSpacing.minTouchTarget,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(84, AppSpacing.minTouchTarget),
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.borderStrong),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppSpacing.roundedMd,
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LocationSetupScreen(isModal: true),
+                            ),
+                          );
+                        },
+                        child: const Text('Change'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.xl),
+            ],
 
             // Referral Code & Share Card
             Text('REFERRAL RECRUITMENT', style: AppTypography.labelSmall),
@@ -492,31 +492,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             // Achievements Showcase (Gold for unlocked achievements)
             Text('ACHIEVEMENTS & BADGES', style: AppTypography.labelSmall),
             const SizedBox(height: AppSpacing.sm),
-            _buildAchievementTile(
-              title: 'First Blood',
-              description: 'Submit first verified challenge attempt',
-              icon: AppIcons.challenge,
-              isUnlocked: (myRank?.bestReps ?? 0) > 0,
-            ),
+            if (flags.competition)
+              _buildAchievementTile(
+                title: 'First Blood',
+                description: 'Submit first verified challenge attempt',
+                icon: AppIcons.challenge,
+                isUnlocked: (myRank?.bestReps ?? 0) > 0,
+              ),
             _buildAchievementTile(
               title: 'Iron Will',
               description: 'Maintain a 7-day habit streak',
               icon: AppIcons.flame,
               isUnlocked: streak >= 7,
             ),
-            _buildAchievementTile(
-              title: 'Centurion Reps',
-              description: 'Achieve 50+ reps in a single attempt',
-              icon: AppIcons.training,
-              isUnlocked: (myRank?.bestReps ?? 0) >= 50,
-            ),
-            _buildAchievementTile(
-              title: 'Territory Elite',
-              description: 'Climb into the top 10 on your local leaderboard',
-              icon: AppIcons.arena,
-              isUnlocked: myRank != null && myRank.rank <= 10,
-            ),
+            if (flags.competition) ...[
+              _buildAchievementTile(
+                title: 'Centurion Reps',
+                description: 'Achieve 50+ reps in a single attempt',
+                icon: AppIcons.training,
+                isUnlocked: (myRank?.bestReps ?? 0) >= 50,
+              ),
+              _buildAchievementTile(
+                title: 'Territory Elite',
+                description: 'Climb into the top 10 on your local leaderboard',
+                icon: AppIcons.arena,
+                isUnlocked: myRank != null && myRank.rank <= 10,
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
+
+            // Plan Settings Button
+            SecondaryButton(
+              text: 'Plan & Awakening Profile',
+              icon: AppIcons.training,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PlanSettingsScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
 
             // Logout Button
             SecondaryButton(

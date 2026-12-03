@@ -21,6 +21,7 @@ class UserModel {
   final String referralCode;
   final bool isAdmin;
   final bool needsProfileSetup;
+  final bool arenaWaitlist;
   final String createdAt;
 
   const UserModel({
@@ -46,6 +47,7 @@ class UserModel {
     required this.referralCode,
     required this.isAdmin,
     this.needsProfileSetup = false,
+    this.arenaWaitlist = false,
     required this.createdAt,
   });
 
@@ -91,6 +93,7 @@ class UserModel {
       referralCode: json['referral_code'] as String? ?? '',
       isAdmin: json['is_admin'] as bool? ?? false,
       needsProfileSetup: json['needs_profile_setup'] as bool? ?? false,
+      arenaWaitlist: json['arena_waitlist'] as bool? ?? false,
       createdAt: json['created_at'] as String? ?? '',
     );
   }
@@ -117,6 +120,7 @@ class UserModel {
       'location_visible': locationVisible,
       'referral_code': referralCode,
       'is_admin': isAdmin,
+      'arena_waitlist': arenaWaitlist,
       'created_at': createdAt,
     };
   }

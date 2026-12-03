@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../core/config/feature_flags_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../competition/providers/competition_provider.dart';
+import '../../competition/screens/arena_coming_soon_screen.dart';
 import '../../sharing/screens/invite_stats_screen.dart';
 import '../engine/rep_counter_engine.dart';
 import '../services/pose_detector_service.dart';
@@ -45,6 +47,10 @@ class _AiCounterScreenState extends ConsumerState<AiCounterScreen> {
   void initState() {
     super.initState();
     _engine = _createEngine();
+
+    if (!ref.read(featureFlagsProvider).aiCounter) {
+      return;
+    }
 
     _sessionStopwatch.start();
     _uiRefreshTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -262,6 +268,9 @@ class _AiCounterScreenState extends ConsumerState<AiCounterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(featureFlagsProvider).aiCounter) {
+      return const ArenaComingSoonScreen();
+    }
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       appBar: AppBar(

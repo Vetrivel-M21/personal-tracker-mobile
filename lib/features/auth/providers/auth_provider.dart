@@ -227,6 +227,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = AuthState.authenticated(updatedUser);
     }
   }
+
+  Future<bool> updateArenaWaitlist(bool enabled) async {
+    final saved = await _repository.updatePreferences(arenaWaitlist: enabled);
+    final current = state.user;
+    if (state.isAuthenticated && current != null) {
+      final json = current.toJson()
+        ..['username'] = current.username
+        ..['needs_profile_setup'] = current.needsProfileSetup
+        ..['arena_waitlist'] = saved;
+      state = AuthState.authenticated(UserModel.fromJson(json));
+    }
+    return saved;
+  }
 }
 
 final authNotifierProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {

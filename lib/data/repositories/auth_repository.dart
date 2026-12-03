@@ -176,6 +176,19 @@ class AuthRepository {
     }
   }
 
+  Future<bool> updatePreferences({required bool arenaWaitlist}) async {
+    try {
+      final response = await apiClient.dio.put(
+        '/api/me/preferences',
+        data: {'arena_waitlist': arenaWaitlist},
+      );
+      final data = response.data as Map<String, dynamic>?;
+      return data?['arena_waitlist'] as bool? ?? arenaWaitlist;
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
   Future<void> forgotPassword(String username) async {
     try {
       await apiClient.dio.post(

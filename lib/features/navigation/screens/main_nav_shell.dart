@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/feature_flags_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../competition/screens/arena_coming_soon_screen.dart';
 import '../../competition/screens/leaderboard_screen.dart';
 import '../../competition/screens/submit_attempt_screen.dart';
 import '../../home/screens/home_screen.dart';
-import '../../sharing/screens/invite_stats_screen.dart';
+import '../../onboarding/screens/location_setup_screen.dart';
+import '../../path/screens/ascension_path_screen.dart';
+import '../../profile/screens/me_hub_screen.dart';
 import '../../training/screens/training_hub_screen.dart';
 
 class _NavBarItem {
@@ -21,47 +27,58 @@ class _NavBarItem {
   });
 }
 
-class MainNavShell extends StatefulWidget {
+class MainNavShell extends ConsumerStatefulWidget {
   final int initialTab;
 
   const MainNavShell({super.key, this.initialTab = 0});
 
   @override
-  State<MainNavShell> createState() => _MainNavShellState();
+  ConsumerState<MainNavShell> createState() => _MainNavShellState();
 }
 
-class _MainNavShellState extends State<MainNavShell> {
+class _MainNavShellState extends ConsumerState<MainNavShell> {
   late int _currentIndex;
+  bool _arenaLocationPrompted = false;
 
-  // 4 primary tabs + 1 center Challenge action button (5 items max)
+  // 5 tabs: Home | Plan | Path | Arena | Me
   static const _tabs = [
     _NavBarItem(icon: AppIcons.home, label: 'Home'),
-    _NavBarItem(icon: AppIcons.training, label: 'Training'),
+    _NavBarItem(icon: AppIcons.training, label: 'Plan'),
+    _NavBarItem(icon: AppIcons.target, label: 'Path'),
     _NavBarItem(icon: AppIcons.arena, label: 'Arena'),
-    _NavBarItem(icon: AppIcons.squad, label: 'Squad'),
-  ];
-
-  final _screens = const [
-    HomeScreen(),
-    TrainingHubScreen(),
-    LeaderboardScreen(),
-    InviteStatsScreen(),
+    _NavBarItem(icon: AppIcons.profile, label: 'Me'),
   ];
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTab.clamp(0, _screens.length - 1);
+    _currentIndex = widget.initialTab.clamp(0, _tabs.length - 1);
   }
 
-  void _selectTab(int index) {
+  void _selectTab(int index, {required bool competitionEnabled}) {
     if (_currentIndex != index) {
       HapticFeedback.lightImpact();
       setState(() => _currentIndex = index);
     }
+    if (index == 3 && competitionEnabled && !_arenaLocationPrompted) {
+      final hasLocation =
+          ref.read(authNotifierProvider).user?.hasLocation ?? false;
+      if (!hasLocation) {
+        _arenaLocationPrompted = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const LocationSetupScreen(isModal: true),
+            ),
+          );
+        });
+      }
+    }
   }
 
   void _openChallenge() {
+    if (!ref.read(featureFlagsProvider).competition) return;
     HapticFeedback.mediumImpact();
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const SubmitAttemptScreen()),
@@ -70,18 +87,36 @@ class _MainNavShellState extends State<MainNavShell> {
 
   @override
   Widget build(BuildContext context) {
+    final flags = ref.watch(featureFlagsProvider);
+    final competitionEnabled = flags.competition;
+
+    final screens = [
+      const HomeScreen(),
+      const TrainingHubScreen(),
+      const AscensionPathScreen(),
+      competitionEnabled
+          ? const LeaderboardScreen()
+          : ArenaComingSoonScreen(
+              onTrainToBeReady: () => _selectTab(
+                1,
+                competitionEnabled: competitionEnabled,
+              ),
+            ),
+      const MeHubScreen(),
+    ];
+
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       extendBody: true,
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: screens,
       ),
-      bottomNavigationBar: _buildDock(),
+      bottomNavigationBar: _buildDock(competitionEnabled: competitionEnabled),
     );
   }
 
-  Widget _buildDock() {
+  Widget _buildDock({required bool competitionEnabled}) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -98,14 +133,15 @@ class _MainNavShellState extends State<MainNavShell> {
             borderRadius: AppSpacing.roundedXl,
             border: Border.all(color: AppColors.border, width: 1),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Row(
             children: [
-              _buildTabItem(0, _tabs[0]),
-              _buildTabItem(1, _tabs[1]),
-              _buildCenterChallengeButton(),
-              _buildTabItem(2, _tabs[2]),
-              _buildTabItem(3, _tabs[3]),
+              _buildTabItem(0, _tabs[0], competitionEnabled: competitionEnabled),
+              _buildTabItem(1, _tabs[1], competitionEnabled: competitionEnabled),
+              if (competitionEnabled) _buildCenterChallengeButton(),
+              _buildTabItem(2, _tabs[2], competitionEnabled: competitionEnabled),
+              _buildTabItem(3, _tabs[3], competitionEnabled: competitionEnabled),
+              _buildTabItem(4, _tabs[4], competitionEnabled: competitionEnabled),
             ],
           ),
         ),
@@ -113,14 +149,22 @@ class _MainNavShellState extends State<MainNavShell> {
     );
   }
 
-  Widget _buildTabItem(int tabIndex, _NavBarItem item) {
+  Widget _buildTabItem(
+    int tabIndex,
+    _NavBarItem item, {
+    required bool competitionEnabled,
+  }) {
     final isSelected = _currentIndex == tabIndex;
     return Expanded(
       child: InkWell(
-        onTap: () => _selectTab(tabIndex),
+        onTap: () => _selectTab(
+          tabIndex,
+          competitionEnabled: competitionEnabled,
+        ),
         borderRadius: AppSpacing.roundedMd,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+          constraints:
+              const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

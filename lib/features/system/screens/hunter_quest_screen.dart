@@ -69,11 +69,11 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> with Sing
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       appBar: AppBar(
-        title: Text('QUEST LOG', style: AppTypography.headingMedium),
+        title: Text('TODAY\'S TRIAL', style: AppTypography.headingMedium),
         actions: [
           IconButton(
             icon: const Icon(Icons.shield_outlined, color: AppColors.primary),
-            tooltip: 'Hunter Status',
+            tooltip: 'Awakened Status',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const HunterProfileScreen()),

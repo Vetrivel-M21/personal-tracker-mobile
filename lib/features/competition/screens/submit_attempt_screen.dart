@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/feature_flags_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_motion.dart';
@@ -9,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../counter/screens/ai_counter_screen.dart';
 import '../providers/competition_provider.dart';
+import 'arena_coming_soon_screen.dart';
 
 class SubmitAttemptScreen extends ConsumerStatefulWidget {
   const SubmitAttemptScreen({super.key});
@@ -76,6 +78,9 @@ class _SubmitAttemptScreenState extends ConsumerState<SubmitAttemptScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(featureFlagsProvider).competition) {
+      return const ArenaComingSoonScreen();
+    }
     final attemptsState = ref.watch(attemptsNotifierProvider);
 
     return Scaffold(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/feature_flags_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_motion.dart';
@@ -13,6 +14,7 @@ import '../../../widgets/skeleton_loader.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/competition_provider.dart';
 import '../../onboarding/screens/location_setup_screen.dart';
+import 'arena_coming_soon_screen.dart';
 import 'submit_attempt_screen.dart';
 
 class LeaderboardScreen extends ConsumerWidget {
@@ -20,6 +22,9 @@ class LeaderboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(featureFlagsProvider).competition) {
+      return const ArenaComingSoonScreen();
+    }
     final state = ref.watch(leaderboardNotifierProvider);
     final notifier = ref.read(leaderboardNotifierProvider.notifier);
     final currentUser = ref.watch(authNotifierProvider).user;
