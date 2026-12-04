@@ -502,7 +502,11 @@ class _HunterQuestScreenState extends ConsumerState<HunterQuestScreen> {
             final success =
                 await ref.read(hunterNotifierProvider.notifier).completeQuest();
             if (success && mounted) {
-              _showQuestCelebrationDialog(quest.rewardXp);
+              final hasPendingLevelUp =
+                  ref.read(hunterNotifierProvider).pendingLevelUp != null;
+              if (!hasPendingLevelUp) {
+                _showQuestCelebrationDialog(quest.rewardXp);
+              }
             }
           },
         ),

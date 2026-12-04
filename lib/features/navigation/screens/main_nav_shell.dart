@@ -15,6 +15,9 @@ import '../../home/screens/home_screen.dart';
 import '../../onboarding/screens/location_setup_screen.dart';
 import '../../path/screens/ascension_path_screen.dart';
 import '../../profile/screens/me_hub_screen.dart';
+import '../../system/models/level_up_event.dart';
+import '../../system/providers/hunter_provider.dart';
+import '../../system/widgets/level_up_overlay.dart';
 import '../../training/screens/training_hub_screen.dart';
 
 class _NavBarItem {
@@ -39,6 +42,7 @@ class MainNavShell extends ConsumerStatefulWidget {
 class _MainNavShellState extends ConsumerState<MainNavShell> {
   late int _currentIndex;
   bool _arenaLocationPrompted = false;
+  bool _isShowingLevelUpDialog = false;
 
   // 5 tabs: Home | Plan | Path | Arena | Me
   static const _tabs = [
@@ -87,6 +91,29 @@ class _MainNavShellState extends ConsumerState<MainNavShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<LevelUpEvent?>(
+      hunterNotifierProvider.select((s) => s.pendingLevelUp),
+      (previous, next) {
+        if (next != null && !_isShowingLevelUpDialog && mounted) {
+          _isShowingLevelUpDialog = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) {
+              _isShowingLevelUpDialog = false;
+              return;
+            }
+            LevelUpOverlay.show(
+              context,
+              event: next,
+              onContinue: () {
+                _isShowingLevelUpDialog = false;
+                ref.read(hunterNotifierProvider.notifier).clearLevelUp();
+              },
+            );
+          });
+        }
+      },
+    );
+
     final flags = ref.watch(featureFlagsProvider);
     final competitionEnabled = flags.competition;
 
