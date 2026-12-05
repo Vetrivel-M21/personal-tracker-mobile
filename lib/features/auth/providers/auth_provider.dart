@@ -242,6 +242,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<String?> deleteAccount({required String password}) async {
+    try {
+      await _repository.deleteAccount(password: password);
+      state = const AuthState.unauthenticated();
+      return null;
+    } catch (e) {
+      final apiErr = e is ApiException ? e : ApiException(e.toString());
+      return apiErr.message;
+    }
+  }
+
   Future<void> logout() async {
     state = const AuthState.loading();
     await _repository.logout();

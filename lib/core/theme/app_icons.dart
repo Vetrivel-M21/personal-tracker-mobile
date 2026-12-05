@@ -41,4 +41,15 @@ class AppIcons {
   static const IconData calendar = Icons.calendar_today_rounded;
   static const IconData lock = Icons.lock_rounded;
   static const IconData unlock = Icons.lock_open_rounded;
+  static const IconData notifications = Icons.notifications_rounded;
+  static const IconData myLocation = Icons.my_location_rounded;
+  static const IconData arrowBack = Icons.arrow_back_rounded;
+  static const IconData arrowUpward = Icons.arrow_upward_rounded;
+  static const IconData arrowForward = Icons.arrow_forward_rounded;
+  static const IconData checkCircle = Icons.check_circle_rounded;
+  static const IconData history = Icons.history_rounded;
+  static const IconData errorOutline = Icons.error_outline_rounded;
+  static const IconData workspacePremium = Icons.workspace_premium_rounded;
+  static const IconData info = Icons.info_outline_rounded;
+  static const IconData logout = Icons.logout_rounded;
 }

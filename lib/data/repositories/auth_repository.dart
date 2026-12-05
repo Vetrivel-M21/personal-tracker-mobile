@@ -251,6 +251,18 @@ class AuthRepository {
     }
   }
 
+  Future<void> deleteAccount({required String password}) async {
+    try {
+      await apiClient.dio.delete(
+        '/api/me',
+        data: {'password': password},
+      );
+      await storage.clearAll();
+    } catch (e) {
+      throw parseDioError(e);
+    }
+  }
+
   Future<void> logout() async {
     try {
       final refreshToken = await storage.getRefreshToken();

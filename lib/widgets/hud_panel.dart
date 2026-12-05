@@ -10,6 +10,7 @@ class HudPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final BorderRadius? borderRadius;
   final Color? borderColor;
+  final double borderWidth;
   final Color? backgroundColor;
   final bool useHeroGradient;
   final bool showBrackets;
@@ -22,6 +23,7 @@ class HudPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.borderRadius,
     this.borderColor,
+    this.borderWidth = 1.0,
     this.backgroundColor,
     this.useHeroGradient = false,
     this.showBrackets = false,
@@ -41,6 +43,7 @@ class HudPanel extends StatelessWidget {
         border: Border.all(
           color: borderColor ??
               (useHeroGradient ? AppColors.borderStrong : AppColors.border),
+          width: borderWidth,
         ),
         boxShadow: earnedGlowColor != null
             ? [AppColors.earnedGlow(earnedGlowColor!)]

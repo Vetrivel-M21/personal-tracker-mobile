@@ -20,6 +20,8 @@ import '../../path/widgets/tier_crest_painter.dart';
 import '../../sharing/services/invite_link_service.dart';
 import '../../sharing/services/share_card_service.dart';
 import '../../workouts/screens/plan_settings_screen.dart';
+import 'delete_account_screen.dart';
+import 'privacy_policy_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -533,14 +535,61 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
 
+            // Privacy Policy
+            SecondaryButton(
+              text: 'Privacy Policy',
+              icon: AppIcons.info,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PrivacyPolicyScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+
             // Logout Button
             SecondaryButton(
               text: 'Log Out',
-              icon: Icons.logout_rounded,
+              icon: AppIcons.logout,
               onPressed: () {
                 ref.read(authNotifierProvider.notifier).logout();
                 Navigator.of(context).popUntil((route) => route.isFirst);
               },
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // Delete Account Button
+            SizedBox(
+              height: AppSpacing.minTouchTarget,
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  backgroundColor: AppColors.dangerMuted,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.45),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppSpacing.roundedMd,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const DeleteAccountScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(AppIcons.delete, size: 18),
+                label: Text(
+                  'Delete Account',
+                  style: AppTypography.button.copyWith(
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
           ],

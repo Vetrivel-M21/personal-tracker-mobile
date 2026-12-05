@@ -16,7 +16,9 @@ class HabitsService {
         queryParameters: archived ? {'archived': 'true'} : null,
       );
       final list = response.data as List<dynamic>;
-      return list.map((item) => Habit.fromJson(item as Map<String, dynamic>)).toList();
+      return list
+          .map((item) => Habit.fromJson(item as Map<String, dynamic>))
+          .toList();
     } on DioException catch (e) {
       final message = e.response?.data?['error'] ?? 'Failed to load habits';
       throw Exception(message);
@@ -58,15 +60,46 @@ class HabitsService {
   Future<DailyProgress?> getProgress(String date) async {
     try {
       final response = await apiClient.dio.get('/api/progress/$date');
-      final data = response.data as Map<String, dynamic>;
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        return null;
+      }
       final entryJson = (data['entry'] as Map<String, dynamic>?) ?? data;
       return DailyProgress.fromJson(entryJson);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         return null;
       }
-      final message = e.response?.data?['error'] ?? 'Failed to load daily progress';
+      final message =
+          e.response?.data?['error'] ?? 'Failed to load daily progress';
       throw Exception(message);
+    }
+  }
+
+  Future<List<DailyProgress>> listProgressRange({
+    required String from,
+    required String to,
+  }) async {
+    try {
+      final response = await apiClient.dio.get(
+        '/api/progress',
+        queryParameters: {'from': from, 'to': to},
+      );
+      final data = response.data;
+      final List<dynamic> rawEntries;
+      if (data is Map<String, dynamic>) {
+        rawEntries = (data['entries'] as List<dynamic>?) ?? const [];
+      } else if (data is List<dynamic>) {
+        rawEntries = data;
+      } else {
+        rawEntries = const [];
+      }
+      return rawEntries
+          .whereType<Map<String, dynamic>>()
+          .map(DailyProgress.fromJson)
+          .toList();
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -91,7 +124,8 @@ class HabitsService {
       final entryJson = (data['entry'] as Map<String, dynamic>?) ?? data;
       return DailyProgress.fromJson(entryJson);
     } on DioException catch (e) {
-      final message = e.response?.data?['error'] ?? 'Failed to save daily progress';
+      final message =
+          e.response?.data?['error'] ?? 'Failed to save daily progress';
       throw Exception(message);
     }
   }

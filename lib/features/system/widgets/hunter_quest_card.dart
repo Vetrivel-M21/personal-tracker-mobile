@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../../widgets/empty_state.dart';
 import '../../../widgets/hud_panel.dart';
 import '../../../widgets/rank_badge.dart';
+import '../../../widgets/skeleton_loader.dart';
 import '../providers/hunter_provider.dart';
 import '../screens/hunter_quest_screen.dart';
 import '../utils/quest_navigation.dart';
@@ -18,24 +21,52 @@ class HunterQuestCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(hunterNotifierProvider);
     final quest = state.todayQuest;
+    final reduce = AppMotion.reduceMotion(context);
 
     if (state.isLoading && quest == null) {
       return const HudPanel(
         useHeroGradient: true,
-        child: SizedBox(
-          height: 120,
-          child: Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.primary,
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SkeletonLoader(width: 120, height: 18),
+                SkeletonLoader(width: 68, height: 22),
+              ],
             ),
-          ),
+            SizedBox(height: AppSpacing.md),
+            SkeletonLoader(width: 210, height: 24),
+            SizedBox(height: AppSpacing.sm),
+            SkeletonLoader(width: 150, height: 14),
+            SizedBox(height: AppSpacing.md),
+            SkeletonLoader(height: AppSpacing.progressBarHeight),
+            SizedBox(height: AppSpacing.lg),
+            SkeletonLoader(height: AppSpacing.minTouchTarget),
+          ],
         ),
       );
     }
 
     if (quest == null) {
-      return const SizedBox.shrink();
+      return HudPanel(
+        padding: EdgeInsets.zero,
+        child: EmptyState(
+          icon: AppIcons.challenge,
+          title: state.errorMessage != null
+              ? 'Trial Unavailable'
+              : 'No Trial Assigned',
+          description: state.errorMessage != null
+              ? 'Could not sync today\'s trial. Check your connection and retry.'
+              : 'Today\'s daily trial hasn\'t been generated yet.',
+          buttonText: 'Retry',
+          onButtonPressed: () =>
+              ref.read(hunterNotifierProvider.notifier).load(),
+        ),
+      );
     }
 
     int completedCount = 0;
@@ -62,110 +93,197 @@ class HunterQuestCard extends ConsumerWidget {
       statusLabel = 'TRIAL EXPIRED';
       primaryCtaText = 'REVIEW TRIAL';
     } else {
-      statusLabel = 'DAILY TRIAL';
+      statusLabel = "TODAY'S TRIAL";
       primaryCtaText = 'BEGIN TRIAL';
+    }
+
+    final Color accentColor = quest.isCompleted
+        ? AppColors.success
+        : canClaim
+            ? AppColors.rankViolet
+            : AppColors.primary;
+
+    final Color borderColor = quest.isCompleted
+        ? AppColors.success.withValues(alpha: 0.55)
+        : canClaim
+            ? AppColors.rankViolet.withValues(alpha: 0.65)
+            : AppColors.cyanActionBorder;
+
+    void openBriefing() {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const HunterQuestScreen(),
+        ),
+      );
     }
 
     return HudPanel(
       useHeroGradient: true,
       showBrackets: true,
-      bracketColor: quest.isCompleted
-          ? AppColors.success.withValues(alpha: 0.65)
-          : canClaim
-              ? AppColors.rankViolet.withValues(alpha: 0.7)
-              : AppColors.borderStrong,
-      borderColor: quest.isCompleted
-          ? AppColors.success.withValues(alpha: 0.45)
-          : canClaim
-              ? AppColors.rankViolet.withValues(alpha: 0.55)
-              : AppColors.borderStrong,
-      earnedGlowColor: quest.isCompleted
-          ? AppColors.success
-          : canClaim
-              ? AppColors.rankViolet
-              : null,
+      borderWidth: 1.5,
+      bracketColor: accentColor.withValues(alpha: 0.8),
+      borderColor: borderColor,
+      earnedGlowColor:
+          (quest.isCompleted || canClaim) ? accentColor : null,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    statusLabel,
-                    style: AppTypography.hudTag.copyWith(
-                      color: quest.isCompleted
-                          ? AppColors.success
-                          : canClaim
-                              ? AppColors.rankViolet
-                              : AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  RankBadge(
-                    rank: quest.rank,
-                    isEarned: quest.isCompleted,
-                  ),
-                ],
-              ),
-              Text(
-                '+${quest.rewardXp} XP',
-                style: AppTypography.badge.copyWith(
-                  color: AppColors.gold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            quest.title,
-            style: AppTypography.headingLarge,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          if (quest.isPlanLinked)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_rounded,
-                    size: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
-                      style: AppTypography.labelSmall.copyWith(
-                        color: AppColors.textSecondary,
+          AppPressable(
+            onTap: openBriefing,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: AppSpacing.sm,
+                      height: AppSpacing.sm,
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        shape: BoxShape.circle,
                       ),
-                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          Text(
+                            statusLabel,
+                            style: AppTypography.hudTag.copyWith(
+                              color: accentColor,
+                            ),
+                          ),
+                          RankBadge(
+                            rank: quest.rank,
+                            isEarned: quest.isCompleted,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningMuted,
+                        borderRadius: AppSpacing.roundedFull,
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '+${quest.rewardXp} XP',
+                            style: AppTypography.badge.copyWith(
+                              color: AppColors.gold,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xxs),
+                          const Icon(
+                            AppIcons.chevronRight,
+                            size: 14,
+                            color: AppColors.gold,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  quest.title,
+                  style: AppTypography.displayMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (quest.isPlanLinked)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          AppIcons.calendar,
+                          size: 13,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'ACTIVE PLAN • ${quest.linkedDayName ?? quest.title}',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          Text(
-            quest.isCompleted
-                ? 'All mandatory trials fulfilled.'
-                : '$completedCount/${quest.items.length} tasks • ~$estMinutes min',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ClipRRect(
-            borderRadius: AppSpacing.roundedFull,
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              backgroundColor: AppColors.bgMain,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                quest.isCompleted ? AppColors.success : AppColors.primary,
-              ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        quest.isCompleted
+                            ? 'All mandatory trials fulfilled.'
+                            : '$completedCount/${quest.items.length} tasks • ~$estMinutes min',
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      '${(progress * 100).round()}%',
+                      style: AppTypography.badge.copyWith(color: accentColor),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  height: AppSpacing.progressBarHeight,
+                  width: double.infinity,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: AppColors.bgMain,
+                    borderRadius: AppSpacing.roundedFull,
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0.0, end: progress),
+                    duration: reduce ? Duration.zero : AppMotion.ring,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) {
+                      return FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: value,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: quest.isCompleted || canClaim
+                                ? null
+                                : AppColors.cyanActionGradient,
+                            color: quest.isCompleted || canClaim
+                                ? accentColor
+                                : null,
+                            borderRadius: AppSpacing.roundedFull,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -174,10 +292,10 @@ class HunterQuestCard extends ConsumerWidget {
             child: PrimaryButton(
               text: primaryCtaText,
               icon: quest.isCompleted
-                  ? Icons.check_circle_outline_rounded
+                  ? AppIcons.checkCircle
                   : canClaim
-                      ? Icons.military_tech_rounded
-                      : Icons.play_arrow_rounded,
+                      ? AppIcons.award
+                      : AppIcons.play,
               onPressed: () {
                 if (quest.isPlanLinked &&
                     !quest.isCompleted &&
@@ -185,37 +303,14 @@ class HunterQuestCard extends ConsumerWidget {
                     !canClaim) {
                   openTodayTrainingSession(context, ref, quest: quest);
                 } else {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const HunterQuestScreen(),
-                    ),
-                  );
+                  openBriefing();
                 }
               },
             ),
           ),
-          if (!quest.isCompleted) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Center(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const HunterQuestScreen(),
-                    ),
-                  );
-                },
-                child: Text(
-                  'View Mission Briefing',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 }
+

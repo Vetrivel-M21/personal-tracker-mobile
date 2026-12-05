@@ -8,12 +8,16 @@ class ExpBar extends StatelessWidget {
   final int xpIntoLevel;
   final int xpForNextLevel;
   final String label;
+  final bool animateCountUp;
+  final String? trailingText;
 
   const ExpBar({
     super.key,
     required this.xpIntoLevel,
     required this.xpForNextLevel,
     this.label = 'EXP PROGRESS',
+    this.animateCountUp = false,
+    this.trailingText,
   });
 
   @override
@@ -28,21 +32,40 @@ class ExpBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: AppTypography.hudTag.copyWith(color: AppColors.textSecondary),
+            Expanded(
+              child: Text(
+                label,
+                style: AppTypography.hudTag.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            Text(
-              '$xpIntoLevel / $xpForNextLevel XP',
-              style: AppTypography.badge.copyWith(color: AppColors.primary),
-            ),
+            const SizedBox(width: AppSpacing.sm),
+            if (trailingText != null)
+              Text(
+                trailingText!,
+                style: AppTypography.badge.copyWith(color: AppColors.primary),
+              )
+            else if (animateCountUp)
+              AppCountUpText(
+                target: xpIntoLevel,
+                suffix: ' / $xpForNextLevel XP',
+                style: AppTypography.badge.copyWith(color: AppColors.primary),
+                maxLines: 1,
+              )
+            else
+              Text(
+                '$xpIntoLevel / $xpForNextLevel XP',
+                style: AppTypography.badge.copyWith(color: AppColors.primary),
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Container(
-          height: 8,
+          height: AppSpacing.progressBarHeight,
           width: double.infinity,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(

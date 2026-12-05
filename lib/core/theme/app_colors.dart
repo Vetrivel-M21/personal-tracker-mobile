@@ -33,10 +33,12 @@ class AppColors {
     colors: [surface2, surface1],
   );
 
+  static const Color cyanLight = Color(0xFF38BDF8);
+
   static const LinearGradient cyanActionGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF38BDF8), primary],
+    colors: [cyanLight, primary],
   );
 
   // Single Interactive Accent (Electric Cyan — solid fills only)
@@ -44,6 +46,8 @@ class AppColors {
   static const Color onPrimary = Color(0xFF080A0F);
   static const Color primaryGlow = Color(0x4022D3EE); // Earned moments only
   static const Color primaryMuted = Color(0x1A22D3EE); // 10% subtle tint
+  static const Color primarySubtle = Color(0x1222D3EE); // Subtle CTA card tint
+  static const Color cyanActionBorder = Color(0x7322D3EE); // Strong CTA border
 
   // Rank / Level Accent (Violet — strictly for LevelBadge, RankBadge, rank/level-up)
   static const Color rankViolet = Color(0xFFA855F7);
@@ -91,13 +95,45 @@ class AppColors {
   static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF7E8DA6);
 
-  // Rank Badges
+  // Rank Badges & Ascension Tiers
   static const Color rankE = Color(0xFF7E8DA6);
   static const Color rankD = Color(0xFF0EA5E9);
   static const Color rankC = Color(0xFF10B981);
   static const Color rankB = gold;
   static const Color rankA = rankViolet;
   static const Color rankS = primary;
+  static const Color rankSS = orange;
+  static const Color rankSSS = danger;
+  static const Color rankApex = Color(0xFFC084FC);
+  static const Color rankMythic = cyanLight;
+  static const Color rankAscended = Color(0xFFFDE047);
+
+  static Color rankAccent(String rank) {
+    switch (rank.trim().toUpperCase()) {
+      case 'ASCENDED':
+        return rankAscended;
+      case 'MYTHIC':
+        return rankMythic;
+      case 'APEX':
+        return rankApex;
+      case 'SSS':
+        return rankSSS;
+      case 'SS':
+        return rankSS;
+      case 'S':
+        return rankS;
+      case 'A':
+        return rankA;
+      case 'B':
+        return rankB;
+      case 'C':
+        return rankC;
+      case 'D':
+        return rankD;
+      default:
+        return rankE;
+    }
+  }
 
   // Leaderboard Podium & Neutral Helpers
   static const Color rankSilver = Color(0xFFE2E8F0);

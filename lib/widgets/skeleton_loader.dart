@@ -31,10 +31,22 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
+    );
     _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = AppMotion.reduceMotion(context);
+    if (reduce && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!reduce && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override

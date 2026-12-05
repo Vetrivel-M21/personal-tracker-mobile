@@ -203,17 +203,25 @@ class _AppPulseState extends State<AppPulse>
     _scale = Tween<double>(begin: 1.0, end: widget.maxScale).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
-    if (widget.active) {
-      _controller.repeat(reverse: true);
-    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant AppPulse oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !_controller.isAnimating) {
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    final shouldAnimate = widget.active && !AppMotion.reduceMotion(context);
+    if (shouldAnimate && !_controller.isAnimating) {
       _controller.repeat(reverse: true);
-    } else if (!widget.active && _controller.isAnimating) {
+    } else if (!shouldAnimate && _controller.isAnimating) {
       _controller.stop();
       _controller.value = 0;
     }

@@ -10,11 +10,15 @@ import '../models/ascension_models.dart';
 class TierCrestWidget extends StatelessWidget {
   final int level;
   final double size;
+  final bool isLocked;
+  final bool isCurrent;
 
   const TierCrestWidget({
     super.key,
     required this.level,
     this.size = 44,
+    this.isLocked = false,
+    this.isCurrent = false,
   });
 
   @override
@@ -26,7 +30,11 @@ class TierCrestWidget extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
-          painter: TierCrestPainter(tier: tier),
+          painter: TierCrestPainter(
+            tier: tier,
+            isLocked: isLocked,
+            isCurrent: isCurrent,
+          ),
         ),
       ),
     );
@@ -35,69 +43,155 @@ class TierCrestWidget extends StatelessWidget {
 
 class TierCrestPainter extends CustomPainter {
   final AscensionTier tier;
+  final bool isLocked;
+  final bool isCurrent;
 
-  const TierCrestPainter({required this.tier});
+  const TierCrestPainter({
+    required this.tier,
+    this.isLocked = false,
+    this.isCurrent = false,
+  });
+
+  String get _emblemText {
+    switch (tier.rank.toUpperCase()) {
+      case 'APEX':
+        return 'APX';
+      case 'MYTHIC':
+        return 'MYT';
+      case 'ASCENDED':
+        return 'ASC';
+      default:
+        return tier.rank.toUpperCase();
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width * 0.42;
+    final radius = size.width * 0.43;
+    final accent = isLocked
+        ? tier.color.withValues(alpha: 0.45)
+        : tier.color;
 
-    final fillPaint = Paint()
-      ..color = tier.color.withValues(alpha: 0.16)
-      ..style = PaintingStyle.fill;
-    final strokePaint = Paint()
-      ..color = tier.color
-      ..strokeWidth = (size.width * 0.06).clamp(1.5, 3.5)
-      ..style = PaintingStyle.stroke;
-
-    // Outer ring for higher tiers (S+)
-    if (tier.from >= 50) {
+    // Outer orbital halo for S+ or active current crest
+    if ((tier.from >= 50 || isCurrent) && !isLocked) {
       canvas.drawCircle(
         center,
-        radius * 1.12,
+        radius * 1.1,
         Paint()
-          ..color = tier.color.withValues(alpha: 0.35)
-          ..strokeWidth = 1.2
+          ..color = accent.withValues(alpha: isCurrent ? 0.42 : 0.28)
+          ..strokeWidth = (size.width * 0.025).clamp(1.0, 2.0)
           ..style = PaintingStyle.stroke,
       );
     }
 
-    // Hex/shield sigil drawn in code
-    final path = Path()
-      ..moveTo(center.dx, center.dy - radius)
-      ..lineTo(center.dx + radius * 0.9, center.dy - radius * 0.35)
-      ..lineTo(center.dx + radius * 0.72, center.dy + radius * 0.65)
-      ..lineTo(center.dx, center.dy + radius)
-      ..lineTo(center.dx - radius * 0.72, center.dy + radius * 0.65)
-      ..lineTo(center.dx - radius * 0.9, center.dy - radius * 0.35)
-      ..close();
+    Path buildShield(double r) {
+      return Path()
+        ..moveTo(center.dx, center.dy - r)
+        ..lineTo(center.dx + r * 0.88, center.dy - r * 0.38)
+        ..lineTo(center.dx + r * 0.74, center.dy + r * 0.56)
+        ..lineTo(center.dx, center.dy + r)
+        ..lineTo(center.dx - r * 0.74, center.dy + r * 0.56)
+        ..lineTo(center.dx - r * 0.88, center.dy - r * 0.38)
+        ..close();
+    }
 
-    canvas.drawPath(path, fillPaint);
-    canvas.drawPath(path, strokePaint);
+    final outerPath = buildShield(radius);
+    final rect = Rect.fromCircle(center: center, radius: radius);
 
-    // Subtle accent particles on Apex / Mythic / Ascended
-    if (tier.from >= 80) {
-      final dotPaint = Paint()..color = tier.color;
+    // Carved dark metallic surface fill
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          AppColors.surface2,
+          Color.lerp(AppColors.surface1, accent, isLocked ? 0.08 : 0.22)!,
+        ],
+      ).createShader(rect)
+      ..style = PaintingStyle.fill;
+
+    final strokePaint = Paint()
+      ..color = accent
+      ..strokeWidth = (size.width * 0.055).clamp(1.4, 3.0)
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawPath(outerPath, fillPaint);
+    canvas.drawPath(outerPath, strokePaint);
+
+    // Subtle upper edge bevel highlight
+    final topBevel = Path()
+      ..moveTo(center.dx - radius * 0.76, center.dy - radius * 0.32)
+      ..lineTo(center.dx, center.dy - radius * 0.86)
+      ..lineTo(center.dx + radius * 0.76, center.dy - radius * 0.32);
+    canvas.drawPath(
+      topBevel,
+      Paint()
+        ..color = AppColors.topHighlight
+        ..strokeWidth = (size.width * 0.025).clamp(1.0, 1.8)
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Inner crest rim for B-rank and above
+    if (tier.from >= 30) {
+      final innerPath = buildShield(radius * 0.78);
+      canvas.drawPath(
+        innerPath,
+        Paint()
+          ..color = accent.withValues(alpha: isLocked ? 0.25 : 0.45)
+          ..strokeWidth = 1.0
+          ..style = PaintingStyle.stroke,
+      );
+    }
+
+    // Crown chevron notch for D-rank and above
+    if (tier.from >= 10) {
+      final crownY = center.dy - radius * 0.62;
+      final crownSpan = radius * 0.22;
+      final crownPath = Path()
+        ..moveTo(center.dx - crownSpan, crownY + crownSpan * 0.5)
+        ..lineTo(center.dx, crownY)
+        ..lineTo(center.dx + crownSpan, crownY + crownSpan * 0.5);
+      canvas.drawPath(
+        crownPath,
+        Paint()
+          ..color = accent.withValues(alpha: isLocked ? 0.35 : 0.85)
+          ..strokeWidth = (size.width * 0.035).clamp(1.0, 2.0)
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
+      );
+    }
+
+    // Subtle orbital accent pips on Apex / Mythic / Ascended
+    if (tier.from >= 80 && !isLocked) {
+      final dotPaint = Paint()..color = accent;
       for (int i = 0; i < 4; i++) {
         final angle = (math.pi / 2) * i + math.pi / 4;
         final offset = Offset(
-          center.dx + math.cos(angle) * radius * 1.08,
-          center.dy + math.sin(angle) * radius * 1.08,
+          center.dx + math.cos(angle) * radius * 1.06,
+          center.dy + math.sin(angle) * radius * 1.06,
         );
-        canvas.drawCircle(offset, 2.0, dotPaint);
+        canvas.drawCircle(offset, (size.width * 0.04).clamp(1.5, 2.8), dotPaint);
       }
     }
 
-    final fontSize = tier.rank.length > 2 ? size.width * 0.21 : size.width * 0.34;
+    final emblem = _emblemText;
+    final fontSize = emblem.length >= 3
+        ? size.width * 0.23
+        : emblem.length == 2
+            ? size.width * 0.28
+            : size.width * 0.35;
+
     final tp = TextPainter(
       text: TextSpan(
-        text: tier.rank,
-        style: TextStyle(
-          color: tier.color,
+        text: emblem,
+        style: AppTypography.levelNumber.copyWith(
+          color: isLocked ? AppColors.textMuted : accent,
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
+          letterSpacing: emblem.length >= 2 ? 0.2 : -0.3,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -107,7 +201,10 @@ class TierCrestPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant TierCrestPainter oldDelegate) =>
-      oldDelegate.tier.rank != tier.rank;
+      oldDelegate.tier.rank != tier.rank ||
+      oldDelegate.tier.color != tier.color ||
+      oldDelegate.isLocked != isLocked ||
+      oldDelegate.isCurrent != isCurrent;
 }
 
 class LevelUpCutsceneOverlay extends StatefulWidget {
@@ -136,7 +233,7 @@ class _LevelUpCutsceneOverlayState extends State<LevelUpCutsceneOverlay>
     HapticFeedback.lightImpact();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: AppMotion.ring * 4,
     )..forward();
     Future.delayed(const Duration(milliseconds: 2800), () {
       if (mounted) widget.onDismiss();
@@ -159,7 +256,7 @@ class _LevelUpCutsceneOverlayState extends State<LevelUpCutsceneOverlay>
       child: Material(
         color: AppColors.bgMain.withValues(alpha: 0.92),
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -168,13 +265,21 @@ class _LevelUpCutsceneOverlayState extends State<LevelUpCutsceneOverlay>
                   AnimatedBuilder(
                     animation: _controller,
                     builder: (_, child) {
-                      final scale = 1.0 + _controller.value * 0.35;
+                      final scale = 1.0 + _controller.value * 0.25;
                       return Transform.scale(scale: scale, child: child);
                     },
-                    child: TierCrestWidget(level: widget.newLevel, size: 108),
+                    child: TierCrestWidget(
+                      level: widget.newLevel,
+                      size: AppSpacing.crestSizeLg * 1.5,
+                      isCurrent: true,
+                    ),
                   )
                 else
-                  TierCrestWidget(level: widget.newLevel, size: 108),
+                  TierCrestWidget(
+                    level: widget.newLevel,
+                    size: AppSpacing.crestSizeLg * 1.5,
+                    isCurrent: true,
+                  ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   widget.isRankUp
@@ -187,6 +292,7 @@ class _LevelUpCutsceneOverlayState extends State<LevelUpCutsceneOverlay>
                 Text(
                   'Reward unlocked: ${tier.rewardTitle}',
                   style: AppTypography.bodyMedium,
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(

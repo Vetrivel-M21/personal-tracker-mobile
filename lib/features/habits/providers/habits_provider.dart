@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../widgets/week_consistency_strip.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/daily_progress.dart';
 import '../models/habit.dart';
@@ -14,6 +15,7 @@ class HabitsState {
   final bool isLoading;
   final List<Habit> habits;
   final DailyProgress todayProgress;
+  final Map<String, DailyProgress> weekProgressByDate;
   final StreakStats streakStats;
   final String? errorMessage;
   final bool isSavingProgress;
@@ -22,6 +24,7 @@ class HabitsState {
     required this.isLoading,
     required this.habits,
     required this.todayProgress,
+    this.weekProgressByDate = const {},
     required this.streakStats,
     this.errorMessage,
     required this.isSavingProgress,
@@ -29,22 +32,78 @@ class HabitsState {
 
   factory HabitsState.initial() {
     final now = DateTime.now();
-    final dateStr =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final dateStr = formatHabitDate(now);
     return HabitsState(
       isLoading: true,
       habits: const [],
       todayProgress: DailyProgress.empty(dateStr),
+      weekProgressByDate: const {},
       streakStats: StreakStats.initial(),
       errorMessage: null,
       isSavingProgress: false,
     );
   }
 
+  static String formatHabitDate(DateTime d) {
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Builds the current Monday–Sunday consistency entries using real
+  /// [weekProgressByDate] and [todayProgress] data.
+  List<WeekDayEntry> buildCurrentWeekEntries({
+    DateTime? nowOverride,
+    bool todayQuestCompleted = false,
+  }) {
+    const shortLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const dayNames = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+
+    final now = nowOverride ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final todayStr = formatHabitDate(today);
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+
+    return List.generate(7, (index) {
+      final date = monday.add(Duration(days: index));
+      final dateStr = formatHabitDate(date);
+      final isToday = dateStr == todayStr;
+      final isFuture = date.isAfter(today);
+      final dayProgress =
+          weekProgressByDate[dateStr] ?? (isToday ? todayProgress : null);
+      final hasHabitCompletion =
+          dayProgress?.completedHabitIds.isNotEmpty ?? false;
+      final isDone = hasHabitCompletion || (isToday && todayQuestCompleted);
+
+      final WeekDayStatus status;
+      if (isFuture) {
+        status = WeekDayStatus.future;
+      } else if (isToday) {
+        status = isDone ? WeekDayStatus.done : WeekDayStatus.today;
+      } else {
+        status = isDone ? WeekDayStatus.done : WeekDayStatus.missed;
+      }
+
+      return WeekDayEntry(
+        label: shortLabels[index],
+        semanticName: dayNames[index],
+        status: status,
+        isToday: isToday,
+      );
+    });
+  }
+
   HabitsState copyWith({
     bool? isLoading,
     List<Habit>? habits,
     DailyProgress? todayProgress,
+    Map<String, DailyProgress>? weekProgressByDate,
     StreakStats? streakStats,
     String? errorMessage,
     bool? isSavingProgress,
@@ -53,6 +112,7 @@ class HabitsState {
       isLoading: isLoading ?? this.isLoading,
       habits: habits ?? this.habits,
       todayProgress: todayProgress ?? this.todayProgress,
+      weekProgressByDate: weekProgressByDate ?? this.weekProgressByDate,
       streakStats: streakStats ?? this.streakStats,
       errorMessage: errorMessage,
       isSavingProgress: isSavingProgress ?? this.isSavingProgress,
@@ -67,31 +127,50 @@ class HabitsNotifier extends StateNotifier<HabitsState> {
     loadTodayData();
   }
 
-  String _formatDate(DateTime d) {
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-  }
+  String _formatDate(DateTime d) => HabitsState.formatHabitDate(d);
 
   Future<void> loadTodayData() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
-    final todayStr = _formatDate(DateTime.now());
+    final now = DateTime.now();
+    final todayStr = _formatDate(now);
+    final weekFromStr = _formatDate(now.subtract(const Duration(days: 6)));
 
     try {
       final habitsFuture = _service.listHabits();
       final progressFuture = _service.getProgress(todayStr);
+      final rangeFuture =
+          _service.listProgressRange(from: weekFromStr, to: todayStr);
       final statsFuture = _service.getStats();
 
-      final results = await Future.wait([habitsFuture, progressFuture, statsFuture]);
+      final results = await Future.wait([
+        habitsFuture,
+        progressFuture,
+        rangeFuture,
+        statsFuture,
+      ]);
+      if (!mounted) return;
       final habits = results[0] as List<Habit>;
-      final progress = results[1] as DailyProgress? ?? DailyProgress.empty(todayStr);
-      final stats = results[2] as StreakStats;
+      final progress =
+          results[1] as DailyProgress? ?? DailyProgress.empty(todayStr);
+      final range = results[2] as List<DailyProgress>;
+      final stats = results[3] as StreakStats;
+
+      final weekMap = <String, DailyProgress>{
+        for (final entry in range) entry.date: entry,
+      };
+      if (progress.id.isNotEmpty || progress.completedHabitIds.isNotEmpty) {
+        weekMap[todayStr] = progress;
+      }
 
       state = state.copyWith(
         isLoading: false,
         habits: habits,
         todayProgress: progress,
+        weekProgressByDate: weekMap,
         streakStats: stats,
       );
     } catch (e) {
+      if (!mounted) return;
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
   }
@@ -105,7 +184,13 @@ class HabitsNotifier extends StateNotifier<HabitsState> {
     }
 
     final updated = state.todayProgress.copyWith(completedHabitIds: currentIds);
-    state = state.copyWith(todayProgress: updated);
+    final updatedWeekMap = Map<String, DailyProgress>.from(
+      state.weekProgressByDate,
+    )..[updated.date] = updated;
+    state = state.copyWith(
+      todayProgress: updated,
+      weekProgressByDate: updatedWeekMap,
+    );
     await _saveProgress(updated);
   }
 
@@ -153,19 +238,30 @@ class HabitsNotifier extends StateNotifier<HabitsState> {
         notes: progress.notes,
       );
       final stats = await _service.getStats();
+      if (!mounted) return;
+      final updatedWeekMap = Map<String, DailyProgress>.from(
+        state.weekProgressByDate,
+      )..[saved.date] = saved;
       state = state.copyWith(
         isSavingProgress: false,
         todayProgress: saved,
+        weekProgressByDate: updatedWeekMap,
         streakStats: stats,
       );
     } catch (e) {
+      if (!mounted) return;
       state = state.copyWith(isSavingProgress: false, errorMessage: e.toString());
     }
   }
 
-  Future<bool> createHabit(String name, {String color = '#22D3EE', String icon = 'check'}) async {
+  Future<bool> createHabit(
+    String name, {
+    String color = '#22D3EE',
+    String icon = 'check',
+  }) async {
     try {
-      final newHabit = await _service.createHabit(name: name, color: color, icon: icon);
+      final newHabit =
+          await _service.createHabit(name: name, color: color, icon: icon);
       state = state.copyWith(habits: [...state.habits, newHabit]);
       return true;
     } catch (e) {
@@ -192,4 +288,3 @@ final habitsNotifierProvider =
   final service = ref.watch(habitsServiceProvider);
   return HabitsNotifier(service);
 });
-

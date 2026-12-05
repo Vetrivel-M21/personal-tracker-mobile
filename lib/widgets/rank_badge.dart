@@ -22,22 +22,7 @@ class RankBadge extends StatelessWidget {
     return const RankBadge(rank: 'E');
   }
 
-  Color _getRankColor() {
-    switch (rank.toUpperCase()) {
-      case 'S':
-        return AppColors.rankS;
-      case 'A':
-        return AppColors.rankA;
-      case 'B':
-        return AppColors.rankB;
-      case 'C':
-        return AppColors.rankC;
-      case 'D':
-        return AppColors.rankD;
-      default:
-        return AppColors.rankE;
-    }
-  }
+  Color _getRankColor() => AppColors.rankAccent(rank);
 
   @override
   Widget build(BuildContext context) {

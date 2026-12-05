@@ -15,5 +15,7 @@ class AppConfig {
   );
 
   static const String appName = 'Aura';
+  static const String appVersion = '1.0.0';
   static const String clientHeaderValue = 'mobile';
+  static const String supportEmail = 'armssinfotect@gmail.com';
 }
