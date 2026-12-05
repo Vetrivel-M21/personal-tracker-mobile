@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
@@ -155,37 +156,44 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     super.dispose();
   }
 
+  int get _totalSetsCount =>
+      _exerciseSets.values.fold(0, (sum, list) => sum + list.length);
+
+  int get _completedSetsCount => _exerciseSets.values
+      .fold(0, (sum, list) => sum + list.where((s) => s.isCompleted).length);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgMain,
-      appBar: AppBar(
-        title: Text(widget.day.name, style: AppTypography.headingMedium),
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: EdgeInsets.only(
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              top: _showRestBanner ? 70 : AppSpacing.lg,
-              bottom: AppSpacing.xl,
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.bgMain,
+        appBar: AppBar(
+          title: Text(widget.day.name, style: AppTypography.headingMedium),
+        ),
+        body: Column(
+          children: [
+            if (_showRestBanner) _buildRestCountdownBanner(),
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSessionMetaCard(),
+                    const SizedBox(height: AppSpacing.lg),
+                    ...widget.day.exercises.map((ex) => _buildExerciseSetTable(ex)),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildNotesInput(),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                ),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildSessionMetaCard(),
-                const SizedBox(height: AppSpacing.lg),
-                ...widget.day.exercises.map((ex) => _buildExerciseSetTable(ex)),
-                const SizedBox(height: AppSpacing.lg),
-                _buildNotesInput(),
-                const SizedBox(height: AppSpacing.xl),
-                _buildFinishButton(),
-              ],
-            ),
-          ),
-          if (_showRestBanner) _buildRestCountdownBanner(),
-        ],
+          ],
+        ),
+        bottomNavigationBar: _buildStickyBottomBar(),
       ),
     );
   }
@@ -195,73 +203,68 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
         ? _restSecondsRemaining / _totalRestSeconds
         : 0.0;
 
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.bgCardSolid,
-          border: const Border(bottom: BorderSide(color: AppColors.primary, width: 2)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.2),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: progress,
-                    strokeWidth: 3,
-                    color: AppColors.primary,
-                    backgroundColor: AppColors.border,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.bgCardSolid,
+        border: const Border(bottom: BorderSide(color: AppColors.primary, width: 2)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 32,
+            height: 32,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 3,
+                  color: AppColors.primary,
+                  backgroundColor: AppColors.border,
+                ),
+                Center(
+                  child: Text(
+                    '$_restSecondsRemaining',
+                    style: AppTypography.labelSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary),
                   ),
-                  Center(
-                    child: Text(
-                      '$_restSecondsRemaining',
-                      style: AppTypography.labelSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'REST TIMER ACTIVE',
-                    style: AppTypography.labelSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    'Catch your breath for the next set',
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11),
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'REST TIMER ACTIVE',
+                  style: AppTypography.labelSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Catch your breath for the next set',
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: _skipRestTimer,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textMuted,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: const Text('SKIP'),
+          ),
+          TextButton(
+            onPressed: _skipRestTimer,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textMuted,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-          ],
-        ),
+            child: const Text('SKIP'),
+          ),
+        ],
       ),
     );
   }
@@ -352,27 +355,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(flex: 1, child: Text('SET', style: AppTypography.hudTag)),
-                Expanded(
-                    flex: 2,
-                    child: Text(isTimed ? 'SEC' : 'KG', style: AppTypography.hudTag)),
-                Expanded(
-                    flex: 2,
-                    child:
-                        Text(isTimed ? 'KG' : 'REPS', style: AppTypography.hudTag)),
-                Expanded(flex: 2, child: Text('TYPE', style: AppTypography.hudTag)),
-                const SizedBox(
-                  width: 44,
-                  child: Center(
-                    child: Icon(Icons.check, size: 15, color: AppColors.textMuted),
-                  ),
-                ),
-              ],
-            ),
-            const Divider(color: AppColors.border),
+            const SizedBox(height: AppSpacing.md),
             ...sets.map((s) => _buildSetRow(s)),
           ],
         ),
@@ -380,129 +363,309 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     );
   }
 
-  Widget _buildSetRow(_SetEntry s) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 1,
-            child: Text(
-              '${s.setNumber}',
-              style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.bold),
+  String _setTypeLabel(String type) {
+    switch (type) {
+      case 'warmup':
+        return 'WARMUP';
+      case 'drop':
+        return 'DROP';
+      case 'failure':
+        return 'FAILURE';
+      default:
+        return 'NORMAL';
+    }
+  }
+
+  Future<void> _showSetTypePicker(_SetEntry s) async {
+    HapticFeedback.selectionClick();
+    final options = [
+      ('normal', 'Normal', 'Standard working set'),
+      ('warmup', 'Warmup', 'Lighter ramp-up set'),
+      ('drop', 'Drop Set', 'Reduce weight and continue'),
+      ('failure', 'To Failure', 'Push until concentric failure'),
+    ];
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface2,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSpacing.radiusLg)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.lg,
             ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Container(
-              height: 36,
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: AppColors.bgMain,
-                borderRadius: AppSpacing.roundedSm,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: TextField(
-                controller: s.isTimed ? s.durationController : s.weightController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: AppTypography.bodySmall,
-                decoration: InputDecoration(
-                  hintText: s.isTimed ? '30s' : 'BW',
-                  hintStyle: AppTypography.rawHintMicro,
-                  border: InputBorder.none,
-                  isDense: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'SELECT SET TYPE • SET ${s.setNumber}',
+                  style: AppTypography.hudTag.copyWith(color: AppColors.primary),
                 ),
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Container(
-              height: 36,
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: AppColors.bgMain,
-                borderRadius: AppSpacing.roundedSm,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: TextField(
-                controller: s.isTimed ? s.weightController : s.repsController,
-                keyboardType: TextInputType.number,
-                style: AppTypography.bodySmall,
-                decoration: InputDecoration(
-                  hintText: s.isTimed ? 'kg' : 'reps',
-                  hintStyle: AppTypography.rawHintMicro,
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
-              ),
-            ),
-          ),
-          // Set Type Selector Dropdown / Pill
-          Expanded(
-            flex: 2,
-            child: PopupMenuButton<String>(
-              initialValue: s.setType,
-              onSelected: (val) => setState(() => s.setType = val),
-              child: Container(
-                height: 36,
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.bgMain,
-                  borderRadius: AppSpacing.roundedSm,
-                  border: Border.all(color: AppColors.border),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  s.setType.toUpperCase(),
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 9,
-                    color: s.setType == 'normal' ? AppColors.textSecondary : AppColors.primary,
-                  ),
-                ),
-              ),
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'normal', child: Text('Normal')),
-                const PopupMenuItem(value: 'warmup', child: Text('Warmup')),
-                const PopupMenuItem(value: 'drop', child: Text('Drop Set')),
-                const PopupMenuItem(value: 'failure', child: Text('To Failure')),
+                const SizedBox(height: AppSpacing.md),
+                ...options.map((opt) {
+                  final isCurrent = s.setType == opt.$1;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: InkWell(
+                      borderRadius: AppSpacing.roundedMd,
+                      onTap: () => Navigator.of(ctx).pop(opt.$1),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? AppColors.primaryMuted
+                              : AppColors.surface1,
+                          borderRadius: AppSpacing.roundedMd,
+                          border: Border.all(
+                            color: isCurrent
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    opt.$2,
+                                    style: AppTypography.titleMedium.copyWith(
+                                      fontSize: 15,
+                                      color: isCurrent
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    opt.$3,
+                                    style: AppTypography.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isCurrent)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ],
             ),
           ),
-          // Completion Checkbox
-          SizedBox(
-            width: 44,
-            height: 36,
-            child: InkWell(
-              borderRadius: AppSpacing.roundedSm,
-              onTap: () {
-                final willComplete = !s.isCompleted;
-                setState(() => s.isCompleted = willComplete);
-                if (willComplete) {
-                  _triggerRestTimer(s.exerciseName);
-                }
-              },
-              child: Container(
+        );
+      },
+    );
+
+    if (selected != null && mounted) {
+      setState(() => s.setType = selected);
+    }
+  }
+
+  Widget _buildSetRow(_SetEntry s) {
+    final reduceMotion = AppMotion.reduceMotion(context);
+    final animDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+
+    return AnimatedContainer(
+      duration: animDuration,
+      curve: Curves.easeOutCubic,
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: s.isCompleted ? AppColors.primaryMuted : AppColors.bgMain,
+        borderRadius: AppSpacing.roundedMd,
+        border: Border.all(
+          color: s.isCompleted
+              ? AppColors.primary.withValues(alpha: 0.55)
+              : AppColors.border,
+          width: s.isCompleted ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: s.isCompleted ? AppColors.primary : AppColors.bgMain,
+                  color: s.isCompleted
+                      ? AppColors.primary.withValues(alpha: 0.2)
+                      : AppColors.surface2,
                   borderRadius: AppSpacing.roundedSm,
                   border: Border.all(
-                    color: s.isCompleted ? AppColors.primary : AppColors.border,
+                    color: s.isCompleted
+                        ? AppColors.primary.withValues(alpha: 0.5)
+                        : AppColors.border,
                   ),
                 ),
-                child: Icon(
-                  Icons.check,
-                  size: 20,
-                  color: s.isCompleted ? AppColors.bgMain : AppColors.textMuted,
+                child: Text(
+                  'SET ${s.setNumber}',
+                  style: AppTypography.hudTag.copyWith(
+                    color: s.isCompleted
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              InkWell(
+                borderRadius: AppSpacing.roundedSm,
+                onTap: () => _showSetTypePicker(s),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface2,
+                    borderRadius: AppSpacing.roundedSm,
+                    border: Border.all(
+                      color: s.setType == 'normal'
+                          ? AppColors.border
+                          : AppColors.primary.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _setTypeLabel(s.setType),
+                        style: AppTypography.labelSmall.copyWith(
+                          color: s.setType == 'normal'
+                              ? AppColors.textSecondary
+                              : AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: s.setType == 'normal'
+                            ? AppColors.textSecondary
+                            : AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              AppPressable(
+                onTap: () {
+                  final willComplete = !s.isCompleted;
+                  setState(() => s.isCompleted = willComplete);
+                  if (willComplete) {
+                    _triggerRestTimer(s.exerciseName);
+                  }
+                },
+                enableHaptics: false,
+                child: AnimatedContainer(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  constraints: const BoxConstraints(minWidth: 84, minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: s.isCompleted ? AppColors.primary : AppColors.surface2,
+                    borderRadius: AppSpacing.roundedSm,
+                    border: Border.all(
+                      color: s.isCompleted
+                          ? AppColors.primary
+                          : AppColors.borderStrong,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        s.isCompleted
+                            ? Icons.check_circle_rounded
+                            : Icons.check_rounded,
+                        size: 18,
+                        color: s.isCompleted
+                            ? AppColors.onPrimary
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        s.isCompleted ? 'DONE' : 'LOG',
+                        style: AppTypography.badge.copyWith(
+                          color: s.isCompleted
+                              ? AppColors.onPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _buildStepperField(
+                  label: s.isTimed ? 'SEC' : 'KG',
+                  controller:
+                      s.isTimed ? s.durationController : s.weightController,
+                  hintText: s.isTimed ? '30' : 'BW',
+                  step: s.isTimed ? 5.0 : 2.5,
+                  allowDecimal: !s.isTimed,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _buildStepperField(
+                  label: s.isTimed ? 'KG' : 'REPS',
+                  controller: s.isTimed ? s.weightController : s.repsController,
+                  hintText: s.isTimed ? '0' : '10',
+                  step: s.isTimed ? 2.5 : 1.0,
+                  allowDecimal: s.isTimed,
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStepperField({
+    required String label,
+    required TextEditingController controller,
+    required String hintText,
+    required double step,
+    required bool allowDecimal,
+  }) {
+    return _StepperNumberInput(
+      label: label,
+      controller: controller,
+      hintText: hintText,
+      step: step,
+      allowDecimal: allowDecimal,
     );
   }
 
@@ -519,9 +682,14 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             maxLines: 2,
             style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
             decoration: InputDecoration(
+              filled: false,
+              fillColor: Colors.transparent,
               hintText: 'e.g., Felt strong on bench press, bumped up 2.5kg...',
               hintStyle: AppTypography.rawTextMuted,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
             ),
           ),
         ],
@@ -529,12 +697,52 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     );
   }
 
-  Widget _buildFinishButton() {
-    return PrimaryButton(
-      text: 'COMPLETE & SAVE SESSION',
-      icon: Icons.check_circle_outline_rounded,
-      isLoading: _isSaving,
-      onPressed: _isSaving ? null : _saveSession,
+  Widget _buildStickyBottomBar() {
+    final completed = _completedSetsCount;
+    final total = _totalSetsCount;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface2,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('SESSION PROGRESS', style: AppTypography.hudTag),
+                  Text(
+                    '$completed / $total SETS LOGGED',
+                    style: AppTypography.badge.copyWith(
+                      color: completed > 0
+                          ? AppColors.primary
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              PrimaryButton(
+                text: 'COMPLETE & SAVE SESSION',
+                icon: Icons.check_circle_outline_rounded,
+                isLoading: _isSaving,
+                onPressed: _isSaving ? null : _saveSession,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -699,6 +907,149 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           },
         );
       },
+    );
+  }
+}
+
+class _StepperNumberInput extends StatefulWidget {
+  final String label;
+  final TextEditingController controller;
+  final String hintText;
+  final double step;
+  final bool allowDecimal;
+
+  const _StepperNumberInput({
+    required this.label,
+    required this.controller,
+    required this.hintText,
+    required this.step,
+    required this.allowDecimal,
+  });
+
+  @override
+  State<_StepperNumberInput> createState() => _StepperNumberInputState();
+}
+
+class _StepperNumberInputState extends State<_StepperNumberInput> {
+  final FocusNode _focusNode = FocusNode();
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (mounted && _isFocused != _focusNode.hasFocus) {
+      setState(() => _isFocused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _adjust(double delta) {
+    HapticFeedback.selectionClick();
+    final current = double.tryParse(widget.controller.text.trim()) ?? 0.0;
+    final next = (current + delta).clamp(0.0, 9999.0);
+    if (!widget.allowDecimal || next == next.roundToDouble()) {
+      widget.controller.text = next.toInt().toString();
+    } else {
+      widget.controller.text = next.toStringAsFixed(1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = AppMotion.reduceMotion(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.label, style: AppTypography.hudTag),
+        const SizedBox(height: 4),
+        AnimatedContainer(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 44),
+          decoration: BoxDecoration(
+            color: AppColors.surface2,
+            borderRadius: AppSpacing.roundedSm,
+            border: Border.all(
+              color: _isFocused ? AppColors.primary : AppColors.borderStrong,
+              width: _isFocused ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              InkWell(
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(AppSpacing.radiusSm),
+                ),
+                onTap: () => _adjust(-widget.step),
+                child: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.remove_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: TextField(
+                  focusNode: _focusNode,
+                  controller: widget.controller,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: widget.allowDecimal,
+                  ),
+                  style: AppTypography.monoTimer.copyWith(fontSize: 15),
+                  cursorColor: AppColors.primary,
+                  decoration: InputDecoration(
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    hintText: widget.hintText,
+                    hintStyle: AppTypography.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+              InkWell(
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(AppSpacing.radiusSm),
+                ),
+                onTap: () => _adjust(widget.step),
+                child: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

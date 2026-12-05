@@ -182,35 +182,73 @@ class _MainNavShellState extends ConsumerState<MainNavShell> {
     required bool competitionEnabled,
   }) {
     final isSelected = _currentIndex == tabIndex;
+    final reduceMotion = AppMotion.reduceMotion(context);
+    final animDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+
     return Expanded(
-      child: InkWell(
-        onTap: () => _selectTab(
-          tabIndex,
-          competitionEnabled: competitionEnabled,
-        ),
-        borderRadius: AppSpacing.roundedMd,
-        child: ConstrainedBox(
-          constraints:
-              const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                item.icon,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-                size: 20,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        child: InkWell(
+          onTap: () => _selectTab(
+            tabIndex,
+            competitionEnabled: competitionEnabled,
+          ),
+          borderRadius: AppSpacing.roundedMd,
+          child: AnimatedContainer(
+            duration: animDuration,
+            curve: Curves.easeOutCubic,
+            constraints:
+                const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.primaryMuted : Colors.transparent,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.35)
+                    : Colors.transparent,
+                width: 1,
               ),
-              const SizedBox(height: 3),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelSmall.copyWith(
-                  color: isSelected ? AppColors.primary : AppColors.textMuted,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  width: isSelected ? 18 : 0,
+                  height: 2.5,
+                  margin: const EdgeInsets.only(bottom: 3),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : Colors.transparent,
+                    borderRadius: AppSpacing.roundedFull,
+                  ),
                 ),
-              ),
-            ],
+                Icon(
+                  item.icon,
+                  color: isSelected
+                      ? AppColors.primary
+                      : AppColors.textMuted.withValues(alpha: 0.72),
+                  size: isSelected ? 21 : 19,
+                ),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  style: AppTypography.labelSmall.copyWith(
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textMuted.withValues(alpha: 0.72),
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -226,16 +264,27 @@ class _MainNavShellState extends ConsumerState<MainNavShell> {
         child: Tooltip(
           message: 'Start Challenge',
           child: Container(
-            width: 48,
-            height: 48,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.45),
+                width: 1.5,
+              ),
+              boxShadow: [AppColors.earnedGlow(AppColors.primary)],
             ),
-            child: const Icon(
-              AppIcons.challenge,
-              color: AppColors.onPrimary,
-              size: 22,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: AppColors.cyanActionGradient,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                AppIcons.challenge,
+                color: AppColors.onPrimary,
+                size: 22,
+              ),
             ),
           ),
         ),

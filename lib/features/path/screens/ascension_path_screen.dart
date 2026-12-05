@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/hud_panel.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/ascension_models.dart';
 import '../widgets/tier_crest_painter.dart';
@@ -24,8 +26,7 @@ class AscensionPathScreen extends ConsumerStatefulWidget {
 class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
   final ScrollController _scrollController = ScrollController();
 
-  // Floors ordered top-to-bottom (99 down to 1) or bottom-to-top via reverse: true.
-  // Using reverse: true puts Level 1 at the bottom and Level 99 at the top naturally.
+  // Floors ordered bottom-to-top via reverse: true (Level 1 at bottom, Level 99 at top).
   final List<AscensionTier> _floors = kAscensionTiers;
 
   @override
@@ -47,24 +48,26 @@ class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
     final floorIdx =
         _floors.indexWhere((t) => currentLevel >= t.from && currentLevel <= t.to);
     if (floorIdx < 0) return;
-    final approxOffset = (floorIdx * 240.0)
+    final approxOffset = (floorIdx * 280.0)
         .clamp(0.0, _scrollController.position.maxScrollExtent);
     if (AppMotion.reduceMotion(context)) {
       _scrollController.jumpTo(approxOffset);
     } else {
       _scrollController.animateTo(
         approxOffset,
-        duration: AppMotion.fast,
+        duration: AppMotion.standard,
         curve: Curves.easeOutCubic,
       );
     }
   }
 
   void _showNodeDetails(BuildContext context, int level, int currentXP) {
+    HapticFeedback.selectionClick();
     final tier = tierForLevel(level);
     final targetXP = totalXPForLevel(level);
     final remaining = (targetXP - currentXP).clamp(0, targetXP);
     final etaDays = estimateDaysToLevel(level, currentXP, widget.avgXpPerDay);
+    final progress = targetXP > 0 ? (currentXP / targetXP).clamp(0.0, 1.0) : 1.0;
 
     showModalBottomSheet<void>(
       context: context,
@@ -81,35 +84,105 @@ class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
             children: [
               Row(
                 children: [
-                  TierCrestWidget(level: level, size: 48),
+                  TierCrestWidget(level: level, size: 52),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Level $level — ${tier.rank} ${tier.name}',
+                          'LEVEL $level • ${tier.rank}-RANK',
+                          style: AppTypography.hudTag.copyWith(color: tier.color),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tier.name,
                           style: AppTypography.headingMedium,
                         ),
-                        Text(
-                          'Tier reward: ${tier.rewardTitle}',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: tier.color,
-                          ),
-                        ),
                       ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: remaining == 0
+                          ? AppColors.successMuted
+                          : tier.color.withValues(alpha: 0.14),
+                      borderRadius: AppSpacing.roundedSm,
+                      border: Border.all(
+                        color: remaining == 0
+                            ? AppColors.success.withValues(alpha: 0.5)
+                            : tier.color.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Text(
+                      remaining == 0 ? 'UNLOCKED' : 'LOCKED',
+                      style: AppTypography.badge.copyWith(
+                        color: remaining == 0 ? AppColors.success : tier.color,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('Total XP required: $targetXP XP', style: AppTypography.bodyMedium),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                remaining == 0
-                    ? 'Unlocked!'
-                    : '$remaining XP remaining${etaDays != null ? ' • about $etaDays days at your pace' : ''}',
-                style: AppTypography.bodySmall,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface2,
+                  borderRadius: AppSpacing.roundedMd,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('TIER TITLE REWARD', style: AppTypography.hudTag),
+                        Text(
+                          tier.rewardTitle,
+                          style: AppTypography.badge.copyWith(
+                            color: AppColors.gold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    ClipRRect(
+                      borderRadius: AppSpacing.roundedFull,
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        backgroundColor: AppColors.bgMain,
+                        valueColor: AlwaysStoppedAnimation<Color>(tier.color),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '$currentXP / $targetXP XP',
+                          style: AppTypography.labelSmall,
+                        ),
+                        Text(
+                          remaining == 0
+                              ? 'Reached'
+                              : '$remaining XP left${etaDays != null ? ' • ~$etaDays d' : ''}',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: remaining == 0
+                                ? AppColors.success
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -124,6 +197,10 @@ class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
     final currentXP = user?.xp ?? 0;
     final currentLevel = levelFromXP(currentXP);
     final currentTier = tierForLevel(currentLevel);
+    final currentTierIndex = _floors.indexOf(currentTier);
+    final nextTier = currentTierIndex >= 0 && currentTierIndex < _floors.length - 1
+        ? _floors[currentTierIndex + 1]
+        : null;
 
     return Scaffold(
       backgroundColor: AppColors.bgMain,
@@ -131,76 +208,247 @@ class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
         title: Text('Ascension Path', style: AppTypography.headingLarge),
         actions: [
           TextButton.icon(
-            onPressed: _jumpToCurrent,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _jumpToCurrent();
+            },
             icon: const Icon(Icons.my_location_rounded, size: 18),
             label: const Text('Jump to me'),
           ),
         ],
       ),
       body: SafeArea(
-        child: Row(
+        child: Column(
           children: [
-            Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                reverse: true,
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  104,
-                ),
-                itemCount: _floors.length,
-                itemBuilder: (context, index) {
-                  final tier = _floors[index];
-                  return _AscensionFloorCard(
-                    tier: tier,
-                    currentLevel: currentLevel,
-                    currentXP: currentXP,
-                    onTapNode: (lvl) =>
-                        _showNodeDetails(context, lvl, currentXP),
-                  );
-                },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: _buildStandingHeroHeader(
+                currentLevel: currentLevel,
+                currentXP: currentXP,
+                currentTier: currentTier,
+                nextTier: nextTier,
               ),
             ),
-            // Mini-map scrubber on right edge
-            SizedBox(
-              width: 36,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: _floors.reversed.map((t) {
-                  final isCurrent = t.rank == currentTier.rank;
-                  return InkWell(
-                    onTap: () {
-                      final idx = _floors.indexOf(t);
-                      if (_scrollController.hasClients) {
-                        _scrollController.jumpTo(
-                          (idx * 240.0).clamp(
-                            0.0,
-                            _scrollController.position.maxScrollExtent,
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        104,
+                      ),
+                      itemCount: _floors.length,
+                      itemBuilder: (context, index) {
+                        final tier = _floors[index];
+                        return _AscensionFloorCard(
+                          tier: tier,
+                          currentLevel: currentLevel,
+                          currentXP: currentXP,
+                          onTapNode: (lvl) =>
+                              _showNodeDetails(context, lvl, currentXP),
+                        );
+                      },
+                    ),
+                  ),
+                  // Mini-map rank scrubber on right edge
+                  SizedBox(
+                    width: 44,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: _floors.reversed.map((t) {
+                        final isCurrent = t.rank == currentTier.rank;
+                        final isCleared = currentLevel > t.to;
+                        return InkWell(
+                          borderRadius: AppSpacing.roundedSm,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            final idx = _floors.indexOf(t);
+                            if (_scrollController.hasClients) {
+                              _scrollController.animateTo(
+                                (idx * 280.0).clamp(
+                                  0.0,
+                                  _scrollController.position.maxScrollExtent,
+                                ),
+                                duration: AppMotion.reduceMotion(context)
+                                    ? Duration.zero
+                                    : AppMotion.standard,
+                                curve: Curves.easeOutCubic,
+                              );
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: AnimatedContainer(
+                              duration: AppMotion.reduceMotion(context)
+                                  ? Duration.zero
+                                  : AppMotion.fast,
+                              width: isCurrent ? 34 : 24,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: isCurrent
+                                    ? t.color
+                                    : isCleared
+                                        ? t.color.withValues(alpha: 0.28)
+                                        : AppColors.surface2,
+                                borderRadius: AppSpacing.roundedSm,
+                                border: Border.all(
+                                  color: isCurrent
+                                      ? t.color
+                                      : t.color.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                t.rank.length > 2
+                                    ? t.rank.substring(0, 1)
+                                    : t.rank,
+                                style: AppTypography.hudTag.copyWith(
+                                  fontSize: 9,
+                                  color: isCurrent
+                                      ? AppColors.bgMain
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
                           ),
                         );
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Container(
-                        width: isCurrent ? 18 : 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? t.color
-                              : t.color.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                      ),
+                      }).toList(),
                     ),
-                  );
-                }).toList(),
+                  ),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildStandingHeroHeader({
+    required int currentLevel,
+    required int currentXP,
+    required AscensionTier currentTier,
+    required AscensionTier? nextTier,
+  }) {
+    final isMax = currentLevel >= 99;
+    final levelStartXP = totalXPForLevel(currentLevel);
+    final nextLevelXP = totalXPForLevel((currentLevel + 1).clamp(1, 99));
+    final span = (nextLevelXP - levelStartXP).clamp(1, 999999);
+    final into = (currentXP - levelStartXP).clamp(0, span);
+    final progress = isMax ? 1.0 : (into / span).clamp(0.0, 1.0);
+    final xpToNext = isMax ? 0 : (nextLevelXP - currentXP).clamp(0, nextLevelXP);
+
+    final nextRankEta = nextTier != null
+        ? estimateDaysToLevel(nextTier.from, currentXP, widget.avgXpPerDay)
+        : null;
+
+    return HudPanel(
+      useHeroGradient: true,
+      showBrackets: true,
+      bracketColor: currentTier.color.withValues(alpha: 0.75),
+      borderColor: currentTier.color.withValues(alpha: 0.55),
+      earnedGlowColor: currentTier.color,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppPulse(
+                active: true,
+                maxScale: 1.04,
+                child: TierCrestWidget(level: currentLevel, size: 52),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'LV. $currentLevel',
+                          style: AppTypography.levelNumber.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: currentTier.color.withValues(alpha: 0.16),
+                            borderRadius: AppSpacing.roundedSm,
+                            border: Border.all(
+                              color: currentTier.color.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            '${currentTier.rank} • ${currentTier.name.toUpperCase()}',
+                            style: AppTypography.hudTag.copyWith(
+                              color: currentTier.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isMax
+                          ? 'ASCENDED • MAX LEVEL REACHED'
+                          : '$xpToNext XP to Level ${currentLevel + 1}',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ClipRRect(
+            borderRadius: AppSpacing.roundedFull,
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 7,
+              backgroundColor: AppColors.bgMain,
+              valueColor: AlwaysStoppedAnimation<Color>(currentTier.color),
+            ),
+          ),
+          if (nextTier != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'NEXT RANK: ${nextTier.rank} (${nextTier.rewardTitle})',
+                  style: AppTypography.hudTag.copyWith(
+                    color: nextTier.color,
+                  ),
+                ),
+                Text(
+                  nextRankEta != null ? '~$nextRankEta d' : 'Lv. ${nextTier.from}',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -222,106 +470,196 @@ class _AscensionFloorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final levels = [for (int l = tier.to; l >= tier.from; l--) l];
+    final isCurrentFloor = currentLevel >= tier.from && currentLevel <= tier.to;
+    final isClearedFloor = currentLevel > tier.to;
+    final clearedInTier =
+        levels.where((l) => l < currentLevel).length.clamp(0, levels.length);
+    final tierProgress =
+        levels.isEmpty ? 0.0 : (clearedInTier / levels.length).clamp(0.0, 1.0);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface1,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(
-          color: currentLevel >= tier.from && currentLevel <= tier.to
-              ? tier.color
-              : AppColors.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              TierCrestWidget(level: tier.from, size: 36),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${tier.rank} • ${tier.name}',
-                      style: AppTypography.headingSmall.copyWith(
-                        color: tier.color,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: HudPanel(
+        useHeroGradient: isCurrentFloor,
+        showBrackets: isCurrentFloor,
+        bracketColor: tier.color.withValues(alpha: 0.7),
+        borderColor: isCurrentFloor
+            ? tier.color
+            : isClearedFloor
+                ? tier.color.withValues(alpha: 0.35)
+                : AppColors.border,
+        earnedGlowColor: isCurrentFloor ? tier.color : null,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TierCrestWidget(level: tier.from, size: 40),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            '${tier.rank} • ${tier.name}',
+                            style: AppTypography.headingSmall.copyWith(
+                              color: tier.color,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          if (isCurrentFloor)
+                            _FloorBadge(label: 'ACTIVE', color: tier.color)
+                          else if (isClearedFloor)
+                            const _FloorBadge(
+                              label: 'CLEARED',
+                              color: AppColors.success,
+                            ),
+                        ],
                       ),
-                    ),
-                    Text(
-                      'Levels ${tier.from}–${tier.to} • Reward: ${tier.rewardTitle}',
-                      style: AppTypography.bodySmall,
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        'Levels ${tier.from}–${tier.to} • Title: ${tier.rewardTitle}',
+                        style: AppTypography.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: AppSpacing.roundedFull,
+              child: LinearProgressIndicator(
+                value: isClearedFloor ? 1.0 : tierProgress,
+                minHeight: 4,
+                backgroundColor: AppColors.bgMain,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isClearedFloor ? AppColors.success : tier.color,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          CustomPaint(
-            painter: _FloorConnectorPainter(
-              tier: tier,
-              currentLevel: currentLevel,
-              nodeCount: levels.length,
             ),
-            child: Column(
-              children: levels.map((lvl) {
-                final state = nodeStateForLevel(lvl, currentLevel);
-                final milestone = isMilestoneLevel(lvl);
-                return InkWell(
-                  onTap: () => onTapNode(lvl),
-                  borderRadius: AppSpacing.roundedMd,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSpacing.minTouchTarget,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 44,
-                          child: Center(
-                            child: _NodeCircle(
-                              level: lvl,
-                              state: state,
-                              tierColor: tier.color,
-                              isMilestone: milestone,
+            const SizedBox(height: AppSpacing.md),
+            CustomPaint(
+              painter: _FloorConnectorPainter(
+                tier: tier,
+                currentLevel: currentLevel,
+                nodeCount: levels.length,
+              ),
+              child: Column(
+                children: levels.map((lvl) {
+                  final state = nodeStateForLevel(lvl, currentLevel);
+                  final milestone = isMilestoneLevel(lvl);
+                  final xpNeeded =
+                      (totalXPForLevel(lvl) - currentXP).clamp(0, 999999);
+                  return AppPressable(
+                    onTap: () => onTapNode(lvl),
+                    enableHaptics: false,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 4,
+                        ),
+                        decoration: state == AscensionNodeState.current
+                            ? BoxDecoration(
+                                color: tier.color.withValues(alpha: 0.1),
+                                borderRadius: AppSpacing.roundedMd,
+                              )
+                            : null,
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 44,
+                              child: Center(
+                                child: _NodeCircle(
+                                  level: lvl,
+                                  state: state,
+                                  tierColor: tier.color,
+                                  isMilestone: milestone,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            milestone
-                                ? 'Level $lvl (Milestone)'
-                                : 'Level $lvl',
-                            style: AppTypography.bodyMedium.copyWith(
-                              color: state == AscensionNodeState.locked
-                                  ? AppColors.textMuted
-                                  : AppColors.textPrimary,
-                              fontWeight: state == AscensionNodeState.current
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      milestone
+                                          ? 'Level $lvl • Milestone'
+                                          : 'Level $lvl',
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        color: state == AscensionNodeState.locked
+                                            ? AppColors.textMuted
+                                            : AppColors.textPrimary,
+                                        fontWeight:
+                                            state == AscensionNodeState.current
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (state == AscensionNodeState.current) ...[
+                                    const SizedBox(width: 6),
+                                    _FloorBadge(label: 'YOU', color: tier.color),
+                                  ] else if (state == AscensionNodeState.next) ...[
+                                    const SizedBox(width: 6),
+                                    _FloorBadge(
+                                      label: '+$xpNeeded XP',
+                                      color: AppColors.primary,
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                          ),
+                            Text(
+                              '${totalXPForLevel(lvl)} XP',
+                              style: AppTypography.labelSmall.copyWith(
+                                color: state == AscensionNodeState.current
+                                    ? tier.color
+                                    : AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${totalXPForLevel(lvl)} XP',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FloorBadge extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _FloorBadge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: AppSpacing.roundedSm,
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: AppTypography.hudTag.copyWith(fontSize: 9, color: color),
       ),
     );
   }
@@ -363,20 +701,25 @@ class _NodeCircle extends StatelessWidget {
           ),
         );
       case AscensionNodeState.current:
-        return Container(
-          width: size + 6,
-          height: size + 6,
-          decoration: BoxDecoration(
-            color: tierColor.withValues(alpha: 0.2),
-            shape: BoxShape.circle,
-            border: Border.all(color: tierColor, width: 2.5),
-          ),
-          child: Center(
-            child: Text(
-              '$level',
-              style: AppTypography.labelSmall.copyWith(
-                color: tierColor,
-                fontWeight: FontWeight.w800,
+        return AppPulse(
+          active: true,
+          maxScale: 1.08,
+          child: Container(
+            width: size + 6,
+            height: size + 6,
+            decoration: BoxDecoration(
+              color: tierColor.withValues(alpha: 0.22),
+              shape: BoxShape.circle,
+              border: Border.all(color: tierColor, width: 2.5),
+              boxShadow: [AppColors.earnedGlow(tierColor)],
+            ),
+            child: Center(
+              child: Text(
+                '$level',
+                style: AppTypography.labelSmall.copyWith(
+                  color: tierColor,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
@@ -404,13 +747,17 @@ class _NodeCircle extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface2,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border),
+            border: Border.all(
+              color: isMilestone
+                  ? AppColors.gold.withValues(alpha: 0.45)
+                  : AppColors.border,
+            ),
           ),
           child: Center(
             child: Text(
               '$level',
               style: AppTypography.labelSmall.copyWith(
-                color: AppColors.textMuted,
+                color: isMilestone ? AppColors.gold : AppColors.textMuted,
               ),
             ),
           ),
@@ -453,5 +800,7 @@ class _FloorConnectorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FloorConnectorPainter oldDelegate) =>
-      oldDelegate.currentLevel != currentLevel;
+      oldDelegate.currentLevel != currentLevel ||
+      oldDelegate.tier != tier ||
+      oldDelegate.nodeCount != nodeCount;
 }
