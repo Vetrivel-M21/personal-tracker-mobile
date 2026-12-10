@@ -102,6 +102,8 @@ class AppColors {
   static const Color rankB = gold;
   static const Color rankA = rankViolet;
   static const Color rankS = primary;
+  static const Color rankNational = orange;
+  static const Color rankMonarch = Color(0xFFC084FC);
   static const Color rankSS = orange;
   static const Color rankSSS = danger;
   static const Color rankApex = Color(0xFFC084FC);
@@ -110,6 +112,10 @@ class AppColors {
 
   static Color rankAccent(String rank) {
     switch (rank.trim().toUpperCase()) {
+      case 'MONARCH':
+        return rankMonarch;
+      case 'NATIONAL':
+        return rankNational;
       case 'ASCENDED':
         return rankAscended;
       case 'MYTHIC':

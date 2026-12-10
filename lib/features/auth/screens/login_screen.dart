@@ -18,6 +18,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  static const bool _showGoogleSignIn = false;
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -107,13 +108,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   Text(
-                    'AURA SYSTEM',
+                    'E-RANKER SYSTEM',
                     style: AppTypography.displayMedium,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'MAX-REP CHALLENGE TN',
+                    'PERSONAL LEVELING PROTOCOL',
                     style: AppTypography.headingSmall.copyWith(
                       color: AppColors.primary,
                       letterSpacing: 2.0,
@@ -187,7 +188,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Sign In Button
                   PrimaryButton(
-                    text: 'ENTER THE ARENA',
+                    text: 'ENTER THE SYSTEM',
                     isLoading: isLoading,
                     onPressed: _handleLogin,
                   ),
@@ -204,31 +205,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  if (_showGoogleSignIn) ...[
+                    const SizedBox(height: AppSpacing.md),
 
-                  // Google Sign-In
-                  SecondaryButton(
-                    text: 'SIGN IN WITH GOOGLE',
-                    icon: Icons.g_mobiledata,
-                    isLoading: isLoading,
-                    onPressed: () async {
-                      final ok = await ref
-                          .read(authNotifierProvider.notifier)
-                          .signInWithGoogle();
-                      if (!ok && mounted) {
-                        final authErr = ref.read(authNotifierProvider);
-                        if (authErr.status == AuthStatus.error &&
-                            authErr.errorMessage != null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(authErr.errorMessage!),
-                              backgroundColor: AppColors.danger,
-                            ),
-                          );
+                    // Google Sign-In
+                    SecondaryButton(
+                      text: 'SIGN IN WITH GOOGLE',
+                      icon: Icons.g_mobiledata,
+                      isLoading: isLoading,
+                      onPressed: () async {
+                        final ok = await ref
+                            .read(authNotifierProvider.notifier)
+                            .signInWithGoogle();
+                        if (!ok && mounted) {
+                          final authErr = ref.read(authNotifierProvider);
+                          if (authErr.status == AuthStatus.error &&
+                              authErr.errorMessage != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(authErr.errorMessage!),
+                                backgroundColor: AppColors.danger,
+                              ),
+                            );
+                          }
                         }
-                      }
-                    },
-                  ),
+                      },
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.xxl),
 
                   // Link to Signup

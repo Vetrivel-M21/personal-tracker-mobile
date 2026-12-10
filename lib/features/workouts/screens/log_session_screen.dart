@@ -8,7 +8,9 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../../widgets/hud_panel.dart';
+import '../../notifications/services/notification_engine.dart';
 import '../../system/providers/hunter_provider.dart';
+import '../../system/providers/xp_feedback_provider.dart';
 import '../models/workout_session.dart';
 import '../models/workout_split.dart';
 import '../providers/workouts_provider.dart';
@@ -117,6 +119,13 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     _totalRestSeconds = isCompound ? 90 : 60;
     _restSecondsRemaining = _totalRestSeconds;
     _showRestBanner = true;
+    NotificationEngine.instance.scheduleTimerAlert(
+      id: NotificationEngine.idWorkoutRestTimer,
+      delay: Duration(seconds: _totalRestSeconds),
+      title: 'REST COMPLETE',
+      body: 'Ready for your next set of $exerciseName.',
+      route: 'workout',
+    );
 
     _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
@@ -138,6 +147,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
 
   void _skipRestTimer() {
     _restTimer?.cancel();
+    NotificationEngine.instance.cancelNotification(
+      NotificationEngine.idWorkoutRestTimer,
+    );
     setState(() {
       _restSecondsRemaining = 0;
       _showRestBanner = false;
@@ -147,6 +159,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   @override
   void dispose() {
     _restTimer?.cancel();
+    NotificationEngine.instance.cancelNotification(
+      NotificationEngine.idWorkoutRestTimer,
+    );
     for (final sets in _exerciseSets.values) {
       for (final s in sets) {
         s.dispose();
@@ -797,16 +812,38 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
 
     if (!mounted) return;
     if (session != null) {
+      if (session.xp != null) {
+        ref.read(systemFeedbackProvider.notifier).recordXpGain(
+              xpGained: session.xpGained,
+              newXp: session.xp!,
+              newLevel: session.newLevel ?? session.level,
+              xpIntoLevel: session.xpIntoLevel,
+              xpForNextLevel: session.xpForNextLevel,
+              oldLevel: session.oldLevel,
+              oldRank: session.oldRank,
+              newRank: session.newRank,
+              source: 'workout',
+              label: session.newPrs.isNotEmpty
+                  ? '${session.dayLabel} (${session.newPrs.length} PR)'
+                  : session.dayLabel,
+              statType: 'STR',
+            );
+      }
+
       final refreshedQuest =
           await ref.read(hunterNotifierProvider.notifier).refreshTodayQuest();
       if (!mounted) return;
       setState(() => _isSaving = false);
 
+      final xpText = session.xpGained > 0 ? ' +${session.xpGained} EXP.' : '';
+      final prText = session.newPrs.isNotEmpty
+          ? ' ${session.newPrs.length} New PR!'
+          : '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: AppColors.primary,
           content: Text(
-            'Session saved. Quest progress updated.',
+            'Session saved.$xpText$prText Quest progress updated.',
             style: AppTypography.rawOnPrimaryBold,
           ),
         ),

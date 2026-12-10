@@ -1,0 +1,163 @@
+================================================================================
+E-RANKER — GOOGLE PLAY STORE UPLOAD DETAILS (FULL COPY-PASTE SHEET)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. BUILD & VERIFICATION COMMANDS (RUN LOCALLY BEFORE UPLOADING)
+--------------------------------------------------------------------------------
+cd personal-tracker-mobile
+flutter pub get
+flutter build apk --release
+flutter build appbundle --release
+
+Output files:
+- Signed APK: personal-tracker-mobile\build\app\outputs\flutter-apk\app-release.apk
+- Signed AAB: personal-tracker-mobile\build\app\outputs\bundle\release\app-release.aab   <-- UPLOAD THIS TO PLAY CONSOLE
+
+Verify signatures & print SHA-1:
+& "C:\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs build\app\outputs\flutter-apk\app-release.apk
+keytool -printcert -jarfile build\app\outputs\bundle\release\app-release.aab
+
+
+--------------------------------------------------------------------------------
+2. APP IDENTITY & TECHNICAL DETAILS
+--------------------------------------------------------------------------------
+App Name (Launcher & Store):   E-Ranker
+Package Name / Application ID: com.aura.tracker.personal_tracker_mobile
+Version Name:                  1.0.0
+Version Code:                  1
+Min SDK:                       24 (Android 7.0+)
+Compile SDK:                   37
+Firebase Project ID:           e-ranker
+Firebase Project Number:       403129307338
+Android Permissions:           android.permission.INTERNET
+                               android.permission.POST_NOTIFICATIONS
+                               android.permission.RECEIVE_BOOT_COMPLETED
+                               (CAMERA is removed via tools:node="remove")
+
+
+--------------------------------------------------------------------------------
+3. SIGNING KEYSTORE & FINGERPRINTS (KEEP PRIVATE & BACKED UP)
+--------------------------------------------------------------------------------
+Keystore File:    personal-tracker-mobile\android\app\e-ranker-upload.jks
+Key Properties:   personal-tracker-mobile\android\key.properties
+Key Alias:        eranker
+Store Password:   ERankerUpload2026Key
+Key Password:     ERankerUpload2026Key
+Certificate DN:   CN=E-Ranker, OU=Mobile, O=ARMS Info, C=IN
+Algorithm:        2048-bit RSA (SHA256withRSA)
+Valid Until:      24 Apr 2054
+
+Upload Key SHA-1:
+8C:57:14:36:60:EE:FE:CE:33:8F:4F:72:78:2D:B9:E8:23:87:B7:4B
+
+Upload Key SHA-256:
+4B:48:53:1F:2D:B5:FE:2D:60:29:C5:C8:17:99:14:DF:2A:4F:55:2E:74:62:E9:83:3F:42:B0:9E:40:51:45:5F
+
+Note on Play App Signing:
+After uploading app-release.aab to Google Play Console, Google Play signs
+user-installed APKs with Google's App Signing Key. You can view that SHA-1
+under: Play Console -> Test and release -> Setup -> App integrity -> App signing.
+
+
+--------------------------------------------------------------------------------
+4. STORE LISTING (COPY-PASTE FIELDS)
+--------------------------------------------------------------------------------
+App Name (max 30 chars):
+E-Ranker
+
+Short Description (74 / 80 chars):
+Daily habit, workout, and RPG progression system to level up in real life.
+
+Full Description:
+E-Ranker turns your daily discipline into a personal RPG progression system.
+
+Enter The System and level up every day by completing real-life habits, workouts, focus sessions, and daily trials.
+
+KEY FEATURES
+• System Status Dashboard: Track your Rank (E -> D -> C -> B -> A -> S -> National -> Monarch), Level, EXP progress bar, daily streak, Streak Shields, and 7-day consistency at a glance.
+• Fast Daily Habits: One-tap logging for Yes/No, numeric target, and timer habits with per-habit streaks, XP rewards, and stat affinities (STR, END, AGI, VIT).
+• Daily Condition & Journal: Quickly log mood, energy (1-5), sleep quality, weight, learning/focus hours, and daily notes, with a monthly visual history calendar.
+• Workouts & Splits: Follow your training split, see today's recommended session, and log sets, reps, and personal records for Strength EXP.
+• Daily Trials, Focus & Smart Reminders: Complete daily quests and focus timer sessions, with customizable morning briefings, training-day alerts, habit reminders, and streak protection alerts.
+
+Every habit, workout, and focus session feeds directly into your progression. Build consistency, protect your streak, and climb from E-Rank to Monarch.
+
+Release Notes (1.0.0 / Build 1):
+Initial E-Ranker release:
+- System Status Window dashboard with Rank (E to Monarch), Level, EXP, and 7-day consistency
+- Fast Yes/No, numeric, and timer habit logging with per-habit streaks and XP rewards
+- Daily Condition check-in (Mood, Energy, Sleep, Weight, Notes) and monthly history calendar
+- Recommended Workout tracking, Focus Timer XP, and Level-Up celebrations
+- Customizable morning wakeup, workout-day, habit, timer, and streak-protection notifications
+
+Category & Contact Details:
+App Type:              App
+Category:              Health & Fitness
+Free / Paid:           Free
+Contains Ads:          No
+In-App Purchases:      No
+Support / Dev Email:   armssinfotect@gmail.com
+Website:               https://aurafits.arminfo.in
+
+
+--------------------------------------------------------------------------------
+5. APP CONTENT, PRIVACY & REVIEWER ACCESS
+--------------------------------------------------------------------------------
+Privacy Policy URL:
+https://aurafits.arminfo.in/privacy-policy
+
+Account Deletion URL:
+https://aurafits.arminfo.in/account-deletion
+
+App Access (Play Console -> App content -> App access):
+Selection: All or some functionality is restricted (Sign-in required)
+
+Reviewer Credentials:
+Username: playreviewer
+Password: ERankerReview2026!
+Email:    playreviewer@arminfo.in
+
+
+
+
+--------------------------------------------------------------------------------
+6. DATA SAFETY FORM ANSWERS
+--------------------------------------------------------------------------------
+Does your app collect or share any required user data types?  Yes
+Is all user data collected encrypted in transit?             Yes (HTTPS)
+Do you provide a way for users to request data deletion?     Yes
+  - In-app deletion: Me -> Profile -> Delete Account
+  - Web deletion URL: https://aurafits.arminfo.in/account-deletion
+
+Data Types Collected (App Functionality & Account Management — NOT sold, NOT used for ads):
+1. Personal info:
+   - Name (Display Name / Username)
+   - Email address
+   - User IDs
+   - Optional Date of birth (for age verification >= 13) 
+2. Health and fitness:
+   - Fitness info (workout splits/sessions, habits, daily mood/energy/sleep quality, optional weight, training preferences)
+3. Location:
+   - Approximate location (optional user-entered country, region, city; no GPS tracking)
+4. App activity:
+   - In-app progress (daily quests, XP, focus sessions, todos, optional product usage events)
+5. Device or other IDs:
+   - Firebase Cloud Messaging (FCM) device push token (used only for user-configured notifications; removed on logout or account deletion)
+6. App info and performance:
+   - Basic server/security logs (IP address, app version)
+
+
+--------------------------------------------------------------------------------
+7. BACKEND DEPLOYMENT CHECKLIST BEFORE SUBMITTING
+--------------------------------------------------------------------------------
+1. Set production env vars in personal-tracker-API/.env:
+   FIREBASE_PROJECT_ID=e-ranker
+   FIREBASE_CREDENTIALS_FILE=/path/to/firebase-service-account.json
+   (plus BIRD_API_KEY / BIRD_FROM_EMAIL or SMTP_* for email OTP & signup)
+2. Rebuild & restart personal-tracker-API so migrations 0025, 0026, and 0027 run:
+   - 0025: Daily loop E-Ranker habit & condition columns
+   - 0026: Play Store reviewer account (playreviewer / ERankerReview2026!)
+   - 0027: Push notification tokens, preferences & delivery tables
+3. Verify https://aurafits.arminfo.in/privacy-policy shows "E-Ranker" and test logging in as "playreviewer" before submitting for review.
+================================================================================

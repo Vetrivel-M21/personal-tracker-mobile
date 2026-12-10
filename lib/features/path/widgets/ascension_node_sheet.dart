@@ -52,6 +52,10 @@ class TowerRankRail extends StatelessWidget {
 
   String _shortRailLabel(String rank) {
     switch (rank.toUpperCase()) {
+      case 'NATIONAL':
+        return 'NAT';
+      case 'MONARCH':
+        return 'MNC';
       case 'ASCENDED':
         return 'ASC';
       case 'MYTHIC':

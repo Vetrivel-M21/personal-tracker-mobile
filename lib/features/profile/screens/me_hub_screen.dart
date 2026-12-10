@@ -17,6 +17,7 @@ import '../../calisthenics/screens/calisthenics_screen.dart';
 import '../../community/screens/community_screen.dart';
 import '../../habits/providers/habits_provider.dart';
 import '../../habits/screens/habits_screen.dart';
+import '../../notifications/screens/notification_settings_screen.dart';
 import '../../path/models/ascension_models.dart';
 import '../../sharing/screens/invite_stats_screen.dart';
 import '../../system/screens/hunter_profile_screen.dart';
@@ -284,6 +285,15 @@ class MeHubScreen extends ConsumerWidget {
                             subtitle: 'Pomodoro timer and focus sessions',
                             onTap: () => pushScreen(const FocusToolsScreen()),
                           ),
+                          MenuActionRow(
+                            icon: AppIcons.notifications,
+                            tintColor: AppColors.primary,
+                            title: 'System Alerts & Reminders',
+                            subtitle: 'Morning wakeup, session & streak alerts',
+                            onTap: () => pushScreen(
+                              const NotificationSettingsScreen(),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -340,7 +350,7 @@ class MeHubScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           Text(
-                            'Aura Fitness • v1.0.0',
+                            'E-Ranker • v1.0.0',
                             style: AppTypography.labelSmall.copyWith(
                               color: AppColors.textSecondary,
                             ),

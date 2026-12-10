@@ -7,6 +7,8 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/services/notification_engine.dart';
+import '../../system/providers/xp_feedback_provider.dart';
 import '../models/todo_item.dart';
 import '../services/focus_service.dart';
 import '../services/todos_service.dart';
@@ -56,6 +58,9 @@ class _FocusToolsScreenState extends ConsumerState<FocusToolsScreen>
   @override
   void dispose() {
     _timer?.cancel();
+    NotificationEngine.instance.cancelNotification(
+      NotificationEngine.idFocusTimer,
+    );
     _tabController.dispose();
     super.dispose();
   }
@@ -65,6 +70,13 @@ class _FocusToolsScreenState extends ConsumerState<FocusToolsScreen>
     if (_isRunning) return;
     setState(() => _isRunning = true);
     HapticFeedback.mediumImpact();
+    NotificationEngine.instance.scheduleTimerAlert(
+      id: NotificationEngine.idFocusTimer,
+      delay: Duration(seconds: _remainingSeconds),
+      title: 'SYSTEM TIMER COMPLETE',
+      body: '$_selectedDurationMinutes min $_sessionType session finished.',
+      route: 'focus',
+    );
 
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_remainingSeconds > 0) {
@@ -79,12 +91,18 @@ class _FocusToolsScreenState extends ConsumerState<FocusToolsScreen>
 
   void _pauseTimer() {
     _timer?.cancel();
+    NotificationEngine.instance.cancelNotification(
+      NotificationEngine.idFocusTimer,
+    );
     setState(() => _isRunning = false);
     HapticFeedback.lightImpact();
   }
 
   void _resetTimer([int? newMinutes]) {
     _timer?.cancel();
+    NotificationEngine.instance.cancelNotification(
+      NotificationEngine.idFocusTimer,
+    );
     final mins = newMinutes ?? _selectedDurationMinutes;
     setState(() {
       _selectedDurationMinutes = mins;
@@ -98,19 +116,37 @@ class _FocusToolsScreenState extends ConsumerState<FocusToolsScreen>
     HapticFeedback.heavyImpact();
     try {
       final service = ref.read(focusServiceProvider);
-      await service.logFocusSession(
+      final result = await service.logFocusSession(
         sessionType: _sessionType,
         durationMinutes: _selectedDurationMinutes,
       );
+      if (result.xp != null) {
+        ref.read(systemFeedbackProvider.notifier).recordXpGain(
+              xpGained: result.xpGained,
+              newXp: result.xp!,
+              newLevel: result.newLevel ?? result.level,
+              xpIntoLevel: result.xpIntoLevel,
+              xpForNextLevel: result.xpForNextLevel,
+              oldLevel: result.oldLevel,
+              oldRank: result.oldRank,
+              newRank: result.newRank,
+              source: 'focus',
+              label: '$_selectedDurationMinutes min $_sessionType',
+              statType: 'END',
+            );
+      }
       if (mounted) {
+        final xpLine = result.xpGained > 0
+            ? '+${result.xpGained} EXP awarded!'
+            : 'Daily focus EXP cap reached — discipline logged!';
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppColors.bgCardSolid,
             shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedLg),
-            title: Text('FOCUS COMPLETE! 🧘', style: AppTypography.headingLarge),
+            title: Text('FOCUS COMPLETE', style: AppTypography.headingLarge),
             content: Text(
-              '$_selectedDurationMinutes minutes of deep discipline logged to your Hunter profile! +XP',
+              '$_selectedDurationMinutes minutes of $_sessionType logged to your Hunter profile. $xpLine',
               style: AppTypography.bodyMedium,
             ),
             actions: [

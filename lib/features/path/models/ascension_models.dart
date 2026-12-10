@@ -24,16 +24,13 @@ enum AscensionNodeState { cleared, current, next, locked }
 
 const List<AscensionTier> kAscensionTiers = [
   AscensionTier(from: 1, to: 9, rank: 'E', name: 'Awakening', color: AppColors.rankE, rewardTitle: 'Awakened'),
-  AscensionTier(from: 10, to: 19, rank: 'D', name: 'Initiate', color: AppColors.rankD, rewardTitle: 'E-Rank Initiate'),
-  AscensionTier(from: 20, to: 29, rank: 'C', name: 'Vanguard', color: AppColors.rankC, rewardTitle: 'Vanguard'),
-  AscensionTier(from: 30, to: 39, rank: 'B', name: 'Elite', color: AppColors.rankB, rewardTitle: 'Elite'),
-  AscensionTier(from: 40, to: 49, rank: 'A', name: 'Champion', color: AppColors.rankA, rewardTitle: 'Champion'),
-  AscensionTier(from: 50, to: 59, rank: 'S', name: 'Paragon', color: AppColors.rankS, rewardTitle: 'Paragon'),
-  AscensionTier(from: 60, to: 69, rank: 'SS', name: 'Titan', color: AppColors.rankSS, rewardTitle: 'Titan'),
-  AscensionTier(from: 70, to: 79, rank: 'SSS', name: 'Legend', color: AppColors.rankSSS, rewardTitle: 'Legend'),
-  AscensionTier(from: 80, to: 89, rank: 'Apex', name: 'Apex', color: AppColors.rankApex, rewardTitle: 'Apex'),
-  AscensionTier(from: 90, to: 98, rank: 'Mythic', name: 'Mythic', color: AppColors.rankMythic, rewardTitle: 'Mythic'),
-  AscensionTier(from: 99, to: 99, rank: 'Ascended', name: 'Ascended', color: AppColors.rankAscended, rewardTitle: 'Ascended'),
+  AscensionTier(from: 10, to: 19, rank: 'D', name: 'Initiate', color: AppColors.rankD, rewardTitle: 'D-Rank Initiate'),
+  AscensionTier(from: 20, to: 29, rank: 'C', name: 'Vanguard', color: AppColors.rankC, rewardTitle: 'C-Rank Vanguard'),
+  AscensionTier(from: 30, to: 39, rank: 'B', name: 'Elite', color: AppColors.rankB, rewardTitle: 'B-Rank Elite'),
+  AscensionTier(from: 40, to: 49, rank: 'A', name: 'Champion', color: AppColors.rankA, rewardTitle: 'A-Rank Champion'),
+  AscensionTier(from: 50, to: 69, rank: 'S', name: 'S-Rank Hunter', color: AppColors.rankS, rewardTitle: 'S-Rank Hunter'),
+  AscensionTier(from: 70, to: 89, rank: 'National', name: 'National Level', color: AppColors.rankNational, rewardTitle: 'National Level Hunter'),
+  AscensionTier(from: 90, to: 99, rank: 'Monarch', name: 'Shadow Monarch', color: AppColors.rankMonarch, rewardTitle: 'Shadow Monarch'),
 ];
 
 AscensionTier tierForLevel(int level) {

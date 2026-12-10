@@ -47,7 +47,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'AURA FITNESS CHALLENGE',
+                      'E-RANKER SYSTEM',
                       style: AppTypography.hudTag.copyWith(
                         color: AppColors.primary,
                       ),
@@ -59,14 +59,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
-                      'Last updated: 5 December 2026',
+                      'Last updated: 7 December 2026',
                       style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Aura Fitness Challenge ("Aura", "we", "us") is operated by Armss InfoTech. This policy explains what data we collect, why we collect it, and your choices.',
+                      'E-Ranker ("we", "us") is operated by Armss InfoTech. This policy explains what data we collect, why we collect it, and your choices.',
                       style: AppTypography.bodyMedium,
                     ),
                   ],
@@ -82,7 +82,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 bullets: [
                   'Account info: email address, hashed password, display name, optional Google sign-in identifier, verification codes, and date of birth for age-safety rules.',
                   'Profile & location: optional country, region, city, profile privacy, and leaderboard visibility choices. We do not track continuous GPS routes.',
-                  'Fitness & progress: habits, daily completions, workout splits and set logs, training plans, daily quests, XP, level, rank, hunter stats, calisthenics skills, focus sessions, todos, and referral stats.',
+                  'Fitness & progress: habits and daily condition logs (mood, energy, sleep quality, weight, notes), workout splits and set logs, training plans, daily quests, XP, level, rank, hunter stats, calisthenics skills, focus sessions, todos, and referral stats.',
                   'Device permissions: Camera is used only on-device for AI rep counting; Network is used to sync your account and progress.',
                 ],
               ),
@@ -171,7 +171,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               const _PolicySection(
                 title: '4. Children\'s Privacy & Security',
                 bullets: [
-                  'Aura is not directed at children under 13 (or the minimum age in your country). Contact ${AppConfig.supportEmail} if you believe a child created an account.',
+                  'E-Ranker is not directed at children under 13 (or the minimum age in your country). Contact ${AppConfig.supportEmail} if you believe a child created an account.',
                   'We protect data using hashed passwords, authenticated API tokens, and HTTPS.',
                   'Your data may be processed on servers in India.',
                 ],

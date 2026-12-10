@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
+import '../features/path/models/ascension_models.dart';
 
 class RankBadge extends StatelessWidget {
-  final String rank; // 'E', 'D', 'C', 'B', 'A', 'S'
+  final String rank; // 'E', 'D', 'C', 'B', 'A', 'S', 'National', 'Monarch'
   final bool isEarned;
 
   const RankBadge({
@@ -14,15 +15,20 @@ class RankBadge extends StatelessWidget {
   });
 
   factory RankBadge.fromXP(int xp) {
-    if (xp >= 10000) return const RankBadge(rank: 'S');
-    if (xp >= 5000) return const RankBadge(rank: 'A');
-    if (xp >= 2000) return const RankBadge(rank: 'B');
-    if (xp >= 800) return const RankBadge(rank: 'C');
-    if (xp >= 200) return const RankBadge(rank: 'D');
-    return const RankBadge(rank: 'E');
+    final level = levelFromXP(xp);
+    final tier = tierForLevel(level);
+    return RankBadge(rank: tier.rank);
   }
 
   Color _getRankColor() => AppColors.rankAccent(rank);
+
+  String _displayRankLabel() {
+    final upper = rank.trim().toUpperCase();
+    if (upper == 'NATIONAL' || upper == 'MONARCH') {
+      return upper;
+    }
+    return '$upper-RANK';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +43,7 @@ class RankBadge extends StatelessWidget {
         boxShadow: isEarned ? [AppColors.earnedGlow(color)] : null,
       ),
       child: Text(
-        '${rank.toUpperCase()}-RANK',
+        _displayRankLabel(),
         style: AppTypography.badge.copyWith(color: color),
       ),
     );

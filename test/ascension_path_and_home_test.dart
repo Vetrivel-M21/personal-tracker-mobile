@@ -73,8 +73,9 @@ void main() {
       expect(tierForLevel(9).rank, 'E');
       expect(tierForLevel(10).rank, 'D');
       expect(tierForLevel(55).rank, 'S');
-      expect(tierForLevel(98).rank, 'Mythic');
-      expect(tierForLevel(99).rank, 'Ascended');
+      expect(tierForLevel(89).rank, 'National');
+      expect(tierForLevel(98).rank, 'Monarch');
+      expect(tierForLevel(99).rank, 'Monarch');
       expect(levelFromXP(9999999), 99);
 
       expect(estimateDaysToLevel(10, 50, 100), 40);
@@ -126,7 +127,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Lv 10 - D Initiate'), findsOneWidget);
+      expect(find.text('SYSTEM ONLINE'), findsOneWidget);
+      expect(find.text('STATUS WINDOW'), findsOneWidget);
+      expect(find.text('DAILY PROTOCOLS'), findsOneWidget);
       expect(find.text('START QUEST'), findsOneWidget);
       expect(find.text('NEXT ON THE PATH'), findsOneWidget);
     });

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- ARENA CAMERA PERMISSIONS (disabled while FEATURE_COMPETITION=false).
          tools:node="remove" strips CAMERA merged from camera_android_camerax.
          To re-enable Arena, remove the tools:node="remove" lines and uncomment the 3 lines below:
@@ -12,7 +14,7 @@
     <uses-feature android:name="android.hardware.camera.any" tools:node="remove"/>
 
     <application
-        android:label="Aura"
+        android:label="E-Ranker"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">
@@ -43,6 +45,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="eranker_system_channel" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

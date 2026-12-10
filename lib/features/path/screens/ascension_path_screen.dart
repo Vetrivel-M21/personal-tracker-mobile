@@ -35,7 +35,7 @@ class _AscensionPathScreenState extends ConsumerState<AscensionPathScreen> {
   final GlobalKey _viewportKey = GlobalKey();
   final GlobalKey _currentNodeKey = GlobalKey();
 
-  // Tower ordered top-to-bottom: Floor 99 (Ascended) at top, Floor 1 at bottom.
+  // Tower ordered top-to-bottom: Floor 99 (Monarch) at top, Floor 1 at bottom.
   late final List<AscensionTier> _towerFloors =
       kAscensionTiers.reversed.toList();
   late final List<GlobalKey> _floorKeys =
@@ -488,7 +488,7 @@ class _StickyTowerHeader extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       isMax
-                          ? 'Ascended • Max Floor Reached'
+                          ? 'Shadow Monarch • Max Floor Reached'
                           : '$xpToNext XP to Level ${currentLevel + 1}',
                       style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textSecondary,

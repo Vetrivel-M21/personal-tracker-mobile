@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../widgets/app_buttons.dart';
+import '../../../widgets/hud_panel.dart';
+import '../../home/widgets/daily_status_summary_card.dart';
 import '../providers/habits_provider.dart';
-import '../widgets/daily_logger_card.dart';
-import '../widgets/habit_item_card.dart';
+import '../widgets/create_habit_sheet.dart';
+import '../widgets/daily_history_sheet.dart';
+import '../widgets/quick_habit_tile.dart';
 import '../widgets/streak_shield_badge.dart';
 
 class HabitsScreen extends ConsumerWidget {
@@ -18,8 +23,10 @@ class HabitsScreen extends ConsumerWidget {
     final state = ref.watch(habitsNotifierProvider);
     final notifier = ref.read(habitsNotifierProvider.notifier);
 
-    final content = state.isLoading
-        ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+    final content = state.isLoading && state.habits.isEmpty
+        ? const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          )
         : RefreshIndicator(
             color: AppColors.primary,
             onRefresh: () => notifier.loadTodayData(),
@@ -27,37 +34,53 @@ class HabitsScreen extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   StreakShieldBadge(stats: state.streakStats),
-                  const SizedBox(height: AppSpacing.lg),
-                  DailyLoggerCard(
-                    progress: state.todayProgress,
-                    onSaveReflection: ({required hours, required mood, required notes}) =>
-                        notifier.saveDailyReflection(
-                      learningHours: hours,
-                      mood: mood,
-                      notes: notes,
-                    ),
-                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const DailyStatusSummaryCard(),
                   const SizedBox(height: AppSpacing.lg),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('TODAY\'S HABITS', style: AppTypography.labelMedium),
+                      Text('DAILY PROTOCOLS', style: AppTypography.hudTag),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             '${state.todayProgress.completedHabitIds.length} / ${state.habits.length} Done',
-                            style: AppTypography.labelSmall.copyWith(color: AppColors.primary),
+                            style: AppTypography.labelSmall
+                                .copyWith(color: AppColors.primary),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.xs),
                           IconButton(
-                            icon: const Icon(Icons.add_circle, color: AppColors.primary, size: 22),
-                            tooltip: 'Add Habit',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            onPressed: () => _showAddHabitDialog(context, notifier),
+                            icon: const Icon(
+                              AppIcons.calendar,
+                              color: AppColors.textSecondary,
+                              size: 20,
+                            ),
+                            tooltip: 'History Calendar',
+                            constraints: const BoxConstraints(
+                              minWidth: AppSpacing.minTouchTarget,
+                              minHeight: AppSpacing.minTouchTarget,
+                            ),
+                            onPressed: () => DailyHistorySheet.show(context),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.add_circle_rounded,
+                              color: AppColors.primary,
+                              size: 24,
+                            ),
+                            tooltip: 'Add Protocol',
+                            constraints: const BoxConstraints(
+                              minWidth: AppSpacing.minTouchTarget,
+                              minHeight: AppSpacing.minTouchTarget,
+                            ),
+                            onPressed: () => CreateHabitSheet.show(
+                              context,
+                              notifier: notifier,
+                            ),
                           ),
                         ],
                       ),
@@ -69,15 +92,26 @@ class HabitsScreen extends ConsumerWidget {
                   else
                     ...state.habits.map((habit) {
                       final isCompleted =
-                          state.todayProgress.completedHabitIds.contains(habit.id);
-                      return HabitItemCard(
+                          state.isHabitCompletedToday(habit.id);
+                      final val = state.valueForHabit(habit.id);
+                      return QuickHabitTile(
+                        key: ValueKey('habits-screen-${habit.id}'),
                         habit: habit,
+                        currentValue: val,
                         isCompleted: isCompleted,
-                        onToggle: () => notifier.toggleHabit(habit.id),
+                        showOptionsMenu: true,
+                        onToggleComplete: () => notifier.toggleHabit(habit.id),
+                        onSetValue: (nextVal) =>
+                            notifier.setHabitProgressValue(habit.id, nextVal),
+                        onEdit: () => CreateHabitSheet.show(
+                          context,
+                          notifier: notifier,
+                          existing: habit,
+                        ),
                         onArchive: () => notifier.archiveHabit(habit.id),
                       );
                     }),
-                  const SizedBox(height: 70), // Bottom padding for floating nav
+                  const SizedBox(height: AppSpacing.bottomNavClearance),
                 ],
               ),
             ),
@@ -90,11 +124,20 @@ class HabitsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       appBar: AppBar(
-        title: Text('Habit Tracker', style: AppTypography.headingMedium),
+        title: Text('Daily Protocols', style: AppTypography.headingMedium),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, color: AppColors.primary),
-            onPressed: () => _showAddHabitDialog(context, notifier),
+            icon: const Icon(AppIcons.calendar, color: AppColors.textSecondary),
+            tooltip: 'Calendar History',
+            onPressed: () => DailyHistorySheet.show(context),
+          ),
+          IconButton(
+            icon: const Icon(AppIcons.add, color: AppColors.primary),
+            tooltip: 'New Protocol',
+            onPressed: () => CreateHabitSheet.show(
+              context,
+              notifier: notifier,
+            ),
           ),
         ],
       ),
@@ -103,72 +146,38 @@ class HabitsScreen extends ConsumerWidget {
   }
 
   Widget _buildEmptyHabits(BuildContext context, HabitsNotifier notifier) {
-    return Container(
+    return HudPanel(
       padding: const EdgeInsets.all(AppSpacing.xl),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.bgCardSolid,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         children: [
-          const Icon(Icons.playlist_add_check, color: AppColors.textMuted, size: 48),
+          const Icon(
+            AppIcons.listChecks,
+            color: AppColors.primary,
+            size: 44,
+          ),
           const SizedBox(height: AppSpacing.md),
-          Text('No habits created yet', style: AppTypography.titleMedium),
+          Text('No protocols created yet', style: AppTypography.titleMedium),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Form daily rituals to level up your discipline.',
+            'Form daily Yes/No, numeric, or timed rituals to earn EXP and build streaks.',
             style: AppTypography.bodySmall,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: AppSpacing.md),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () => _showAddHabitDialog(context, notifier),
-            icon: const Icon(Icons.add, color: AppColors.bgMain),
-            label: Text('Create First Habit', style: AppTypography.rawOnPrimary),
+          const SizedBox(height: AppSpacing.lg),
+          PrimaryButton(
+            text: 'LOAD STARTER PROTOCOLS',
+            icon: AppIcons.sparkles,
+            onPressed: () => notifier.createStarterHabitsPack(),
           ),
-        ],
-      ),
-    );
-  }
-
-  void _showAddHabitDialog(BuildContext context, HabitsNotifier notifier) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.bgCardSolid,
-        title: Text('New Daily Habit', style: AppTypography.titleMedium),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'e.g. Read 20 mins, Drink 3L water',
-            hintStyle: AppTypography.rawTextMuted,
-          ),
-          style: AppTypography.rawTextPrimary,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () async {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) {
-                Navigator.of(ctx).pop();
-                await notifier.createHabit(name);
-              }
-            },
-            child: Text('Create', style: AppTypography.rawOnPrimary),
+          const SizedBox(height: AppSpacing.sm),
+          SecondaryButton(
+            text: 'CREATE CUSTOM PROTOCOL',
+            icon: AppIcons.add,
+            onPressed: () =>
+                CreateHabitSheet.show(context, notifier: notifier),
           ),
         ],
       ),
     );
   }
 }
-

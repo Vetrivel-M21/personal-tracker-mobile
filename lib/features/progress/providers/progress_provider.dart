@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../models/daily_progress.dart';
+import '../../habits/models/daily_progress.dart';
+import '../../habits/providers/habits_provider.dart';
 import '../services/progress_service.dart';
 
 final progressServiceProvider = Provider<ProgressService>((ref) {
@@ -32,82 +33,55 @@ class DailyProgressState {
   }
 }
 
+/// Thin compatibility facade delegating directly to [habitsNotifierProvider]
+/// so habit completions and daily check-in vitals share a single canonical state.
 class DailyProgressNotifier extends StateNotifier<DailyProgressState> {
-  final ProgressService _service;
+  final Ref _ref;
 
-  DailyProgressNotifier(this._service) : super(const DailyProgressState()) {
-    fetchTodayProgress();
-  }
-
-  static String get todayString {
-    final now = DateTime.now();
-    final year = now.year.toString().padLeft(4, '0');
-    final month = now.month.toString().padLeft(2, '0');
-    final day = now.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
-  }
-
-  Future<void> fetchTodayProgress() async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final entry = await _service.getProgress(todayString);
-      state = state.copyWith(
-        isLoading: false,
-        progress: entry ??
-            DailyProgress(
-              id: '',
-              date: todayString,
-              completedHabitIds: [],
-              learningHours: 0.0,
-              mood: 'Good',
-              notes: '',
-            ),
+  DailyProgressNotifier(this._ref)
+      : super(
+          DailyProgressState(
+            isLoading: _ref.read(habitsNotifierProvider).isLoading,
+            progress: _ref.read(habitsNotifierProvider).todayProgress,
+            error: _ref.read(habitsNotifierProvider).errorMessage,
+          ),
+        ) {
+    _ref.listen<HabitsState>(habitsNotifierProvider, (_, next) {
+      if (!mounted) return;
+      state = DailyProgressState(
+        isLoading: next.isLoading || next.isSavingProgress,
+        progress: next.todayProgress,
+        error: next.errorMessage,
       );
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
-    }
+    });
   }
 
-  Future<void> updateMood(String mood) async {
-    final current = state.progress;
-    if (current == null) return;
-    try {
-      final updated = await _service.upsertProgress(
-        date: todayString,
-        completedHabitIds: current.completedHabitIds,
-        learningHours: current.learningHours,
-        mood: mood,
-        notes: current.notes,
-      );
-      state = state.copyWith(progress: updated);
-    } catch (_) {}
-  }
+  Future<void> fetchTodayProgress() =>
+      _ref.read(habitsNotifierProvider.notifier).loadTodayData();
+
+  Future<void> updateMood(String mood) =>
+      _ref.read(habitsNotifierProvider.notifier).saveDailyCheckIn(mood: mood);
 
   Future<void> logJournal({
     required double learningHours,
     required String notes,
     required String mood,
+    int? energy,
+    int? sleepQuality,
+    double? weightKg,
   }) async {
-    final current = state.progress;
-    final habitIds = current?.completedHabitIds ?? [];
-    state = state.copyWith(isLoading: true);
-    try {
-      final updated = await _service.upsertProgress(
-        date: todayString,
-        completedHabitIds: habitIds,
-        learningHours: learningHours,
-        mood: mood,
-        notes: notes,
-      );
-      state = state.copyWith(isLoading: false, progress: updated);
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
-    }
+    await _ref.read(habitsNotifierProvider.notifier).saveDailyCheckIn(
+          learningHours: learningHours,
+          notes: notes,
+          mood: mood,
+          energy: energy,
+          sleepQuality: sleepQuality,
+          weightKg: weightKg,
+        );
   }
 }
 
 final dailyProgressNotifierProvider =
     StateNotifierProvider<DailyProgressNotifier, DailyProgressState>((ref) {
-  final service = ref.watch(progressServiceProvider);
-  return DailyProgressNotifier(service);
+  return DailyProgressNotifier(ref);
 });

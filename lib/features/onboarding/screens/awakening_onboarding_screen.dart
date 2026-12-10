@@ -10,6 +10,7 @@ import '../../../widgets/app_buttons.dart';
 import '../../../widgets/rank_badge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../navigation/screens/main_nav_shell.dart';
+import '../../notifications/providers/notifications_provider.dart';
 import '../../system/models/hunter_models.dart';
 import '../../system/providers/hunter_provider.dart';
 import '../../system/screens/hunter_quest_screen.dart';
@@ -34,6 +35,9 @@ class _AwakeningOnboardingScreenState
   String? _error;
   GeneratedPlanModel? _previewPlan;
   Quest? _firstQuest;
+  String _morningWakeupTime = '07:30';
+  String _workoutReminderTime = '18:00';
+  bool _alertsEnabledInOnboarding = false;
 
   late final TextEditingController _nameController;
   late final TextEditingController _usernameController;
@@ -641,6 +645,75 @@ class _AwakeningOnboardingScreenState
                   ))
               .toList(),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'System Alerts Schedule (Optional)',
+          style: AppTypography.labelSmall,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: _ChoiceButton(
+                label: 'Wakeup $_morningWakeupTime',
+                selected: true,
+                onTap: () async {
+                  final parts = _morningWakeupTime.split(':');
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: int.tryParse(parts[0]) ?? 7,
+                      minute: int.tryParse(parts[1]) ?? 30,
+                    ),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _morningWakeupTime =
+                          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ChoiceButton(
+                label: 'Workout $_workoutReminderTime',
+                selected: true,
+                onTap: () async {
+                  final parts = _workoutReminderTime.split(':');
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: int.tryParse(parts[0]) ?? 18,
+                      minute: int.tryParse(parts[1]) ?? 0,
+                    ),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _workoutReminderTime =
+                          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                    });
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
+          text: _alertsEnabledInOnboarding
+              ? 'SYSTEM ALERTS ENABLED'
+              : 'ENABLE SYSTEM ALERTS',
+          onPressed: () async {
+            final granted = await ref
+                .read(notificationsNotifierProvider.notifier)
+                .requestPermissions();
+            if (mounted) {
+              setState(() => _alertsEnabledInOnboarding = granted);
+            }
+          },
+        ),
         const SizedBox(height: AppSpacing.xl),
         PrimaryButton(
           text: 'Continue',
@@ -650,6 +723,16 @@ class _AwakeningOnboardingScreenState
               setState(() => _error = 'Choose between 2 and 6 training days.');
               return;
             }
+            final notifNotifier =
+                ref.read(notificationsNotifierProvider.notifier);
+            final currentPrefs =
+                ref.read(notificationsNotifierProvider).preferences;
+            notifNotifier.savePreferences(
+              currentPrefs.copyWith(
+                morningWakeupTime: _morningWakeupTime,
+                workoutReminderTime: _workoutReminderTime,
+              ),
+            );
             _updateDraft(_draft.copyWith(step: 6));
           },
         ),

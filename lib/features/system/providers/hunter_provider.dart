@@ -3,6 +3,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../models/hunter_models.dart';
 import '../models/level_up_event.dart';
 import '../services/hunter_service.dart';
+import 'xp_feedback_provider.dart';
 
 final hunterServiceProvider = Provider<HunterService>((ref) {
   final apiClient = ref.watch(apiClientProvider);
@@ -123,6 +124,23 @@ class HunterNotifier extends StateNotifier<HunterState> {
     }
   }
 
+  void notifyLevelUpFromExternal(LevelUpEvent event) {
+    if (event.newLevel <= event.oldLevel) return;
+    state = state.copyWith(pendingLevelUp: event);
+    // Refresh profile in the background so EXP ledger and stats reflect the gain.
+    _refreshProfileQuietly();
+  }
+
+  Future<void> _refreshProfileQuietly() async {
+    try {
+      final updatedProfile = await _service.getHunterProfile();
+      if (!mounted) return;
+      state = state.copyWith(profile: updatedProfile);
+    } catch (_) {}
+  }
+
+  Future<void> refreshProfile() => _refreshProfileQuietly();
+
   Future<bool> completeQuest() async {
     final current = state.todayQuest;
     if (current == null) return false;
@@ -158,6 +176,25 @@ class HunterNotifier extends StateNotifier<HunterState> {
         lastRewardMessage: rewardMsg,
         pendingLevelUp: levelUpEvent,
       );
+      // Immediately update auth user XP snapshot + trigger XP burst
+      _ref.read(authNotifierProvider.notifier).applyXpSnapshot(
+            xp: updatedProfile.xp,
+            level: updatedProfile.level,
+            xpIntoLevel: updatedProfile.xpIntoLevel,
+            xpForNextLevel: updatedProfile.xpForNextLevel,
+          );
+      if (xpEarned > 0) {
+        _ref.read(systemFeedbackProvider.notifier).recordXpGain(
+              xpGained: xpEarned,
+              newXp: updatedProfile.xp,
+              newLevel: updatedProfile.level,
+              xpIntoLevel: updatedProfile.xpIntoLevel,
+              xpForNextLevel: updatedProfile.xpForNextLevel,
+              oldLevel: beforeProfile?.level ?? updatedProfile.level,
+              source: 'quest',
+              label: updatedQuest.title,
+            );
+      }
       // Refresh auth profile user
       _ref.read(authNotifierProvider.notifier).checkAuthStatus();
       return true;

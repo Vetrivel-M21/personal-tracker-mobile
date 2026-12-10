@@ -335,13 +335,13 @@ void main() {
       expect(find.text('ETA AT PACE'), findsOneWidget);
       expect(find.text('CURRENT FLOOR'), findsOneWidget);
 
-      // Dismiss sheet, tap Ascended rail chip to scroll away, verify Jump button appears
+      // Dismiss sheet, tap Monarch rail chip to scroll away, verify Jump button appears
       Navigator.of(tester.element(find.text('REMAINING XP'))).pop();
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: find.byType(TowerRankRail),
-          matching: find.text('ASC'),
+          matching: find.text('MNC'),
         ),
       );
       await tester.pumpAndSettle();
@@ -376,7 +376,7 @@ void main() {
       expect(find.text('DISCIPLINE'), findsOneWidget);
       expect(find.text('SOCIAL'), findsOneWidget);
       expect(find.text('ACCOUNT'), findsOneWidget);
-      expect(find.text('Aura Fitness • v1.0.0'), findsOneWidget);
+      expect(find.text('E-Ranker • v1.0.0'), findsOneWidget);
       expect(
         find.text(
           'Not medical advice. Consult a professional before starting an exercise program.',

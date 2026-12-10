@@ -132,4 +132,44 @@ class UserModel {
       'created_at': createdAt,
     };
   }
+
+  UserModel copyWith({
+    String? displayName,
+    String? username,
+    int? xp,
+    int? level,
+    int? xpIntoLevel,
+    int? xpForNextLevel,
+    bool? hasActivePlan,
+    bool? onboardingCompleted,
+  }) {
+    return UserModel(
+      id: id,
+      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
+      xp: xp ?? this.xp,
+      level: level ?? this.level,
+      xpIntoLevel: xpIntoLevel ?? this.xpIntoLevel,
+      xpForNextLevel: xpForNextLevel ?? this.xpForNextLevel,
+      hasPassword: hasPassword,
+      dateOfBirth: dateOfBirth,
+      age: age,
+      profilePrivate: profilePrivate,
+      hideHabits: hideHabits,
+      area: area,
+      district: district,
+      state: state,
+      countryCode: countryCode,
+      region: region,
+      city: city,
+      locationVisible: locationVisible,
+      referralCode: referralCode,
+      isAdmin: isAdmin,
+      needsProfileSetup: needsProfileSetup,
+      arenaWaitlist: arenaWaitlist,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      hasActivePlan: hasActivePlan ?? this.hasActivePlan,
+      createdAt: createdAt,
+    );
+  }
 }

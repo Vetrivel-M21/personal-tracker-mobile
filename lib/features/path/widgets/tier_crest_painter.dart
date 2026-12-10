@@ -54,6 +54,10 @@ class TierCrestPainter extends CustomPainter {
 
   String get _emblemText {
     switch (tier.rank.toUpperCase()) {
+      case 'NATIONAL':
+        return 'NAT';
+      case 'MONARCH':
+        return 'MNC';
       case 'APEX':
         return 'APX';
       case 'MYTHIC':
@@ -164,8 +168,8 @@ class TierCrestPainter extends CustomPainter {
       );
     }
 
-    // Subtle orbital accent pips on Apex / Mythic / Ascended
-    if (tier.from >= 80 && !isLocked) {
+    // Subtle orbital accent pips on National / Monarch
+    if (tier.from >= 70 && !isLocked) {
       final dotPaint = Paint()..color = accent;
       for (int i = 0; i < 4; i++) {
         final angle = (math.pi / 2) * i + math.pi / 4;

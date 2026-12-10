@@ -269,6 +269,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  void applyXpSnapshot({
+    required int xp,
+    int? level,
+    int? xpIntoLevel,
+    int? xpForNextLevel,
+  }) {
+    final current = state.user;
+    if (state.isAuthenticated && current != null) {
+      state = AuthState.authenticated(
+        current.copyWith(
+          xp: xp,
+          level: level ?? current.level,
+          xpIntoLevel: xpIntoLevel ?? current.xpIntoLevel,
+          xpForNextLevel: xpForNextLevel ?? current.xpForNextLevel,
+        ),
+      );
+    }
+  }
+
   Future<bool> updateArenaWaitlist(bool enabled) async {
     final saved = await _repository.updatePreferences(arenaWaitlist: enabled);
     final current = state.user;

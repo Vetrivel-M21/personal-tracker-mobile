@@ -5,6 +5,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../notifications/screens/notification_settings_screen.dart';
 import '../../onboarding/screens/awakening_onboarding_screen.dart';
 import '../../onboarding/services/onboarding_service.dart';
 
@@ -74,6 +75,18 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                 icon: AppIcons.refresh,
                 isLoading: _isRegenerating,
                 onPressed: _handleRegenerate,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SecondaryButton(
+                text: 'Training & Wakeup Reminders',
+                icon: AppIcons.notifications,
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationSettingsScreen(),
+                    ),
+                  );
+                },
               ),
               if (_statusMessage != null) ...[
                 const SizedBox(height: AppSpacing.md),

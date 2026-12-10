@@ -14,7 +14,7 @@ class AppConfig {
         '91550463965-d7nm88c4spr10u04g0rk601hsmacvi3o.apps.googleusercontent.com',
   );
 
-  static const String appName = 'Aura';
+  static const String appName = 'E-Ranker';
   static const String appVersion = '1.0.0';
   static const String clientHeaderValue = 'mobile';
   static const String supportEmail = 'armssinfotect@gmail.com';

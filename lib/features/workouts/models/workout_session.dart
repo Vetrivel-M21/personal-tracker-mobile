@@ -71,6 +71,15 @@ class WorkoutSession {
   final String? nextDayId;
   final List<dynamic> newPrs;
   final List<WorkoutSessionSet> sets;
+  final int xpGained;
+  final int? xp;
+  final int? level;
+  final int? xpIntoLevel;
+  final int? xpForNextLevel;
+  final int? oldLevel;
+  final int? newLevel;
+  final String? oldRank;
+  final String? newRank;
 
   const WorkoutSession({
     required this.id,
@@ -88,6 +97,15 @@ class WorkoutSession {
     this.nextDayId,
     this.newPrs = const [],
     required this.sets,
+    this.xpGained = 0,
+    this.xp,
+    this.level,
+    this.xpIntoLevel,
+    this.xpForNextLevel,
+    this.oldLevel,
+    this.newLevel,
+    this.oldRank,
+    this.newRank,
   });
 
   factory WorkoutSession.fromJson(Map<String, dynamic> json) {
@@ -116,6 +134,15 @@ class WorkoutSession {
       sets: rawSets
           .map((s) => WorkoutSessionSet.fromJson(s as Map<String, dynamic>))
           .toList(),
+      xpGained: json['xp_gained'] as int? ?? 0,
+      xp: json['xp'] as int?,
+      level: json['level'] as int?,
+      xpIntoLevel: json['xp_into_level'] as int?,
+      xpForNextLevel: json['xp_for_next_level'] as int?,
+      oldLevel: json['old_level'] as int?,
+      newLevel: json['new_level'] as int?,
+      oldRank: json['old_rank'] as String?,
+      newRank: json['new_rank'] as String?,
     );
   }
 }

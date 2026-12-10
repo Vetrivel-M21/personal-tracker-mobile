@@ -87,7 +87,7 @@ class ShareCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'AURA CHAMPIONSHIP',
+                        'E-RANKER SYSTEM',
                         style: AppTypography.badge.copyWith(
                           color: AppColors.primary,
                           letterSpacing: 1.5,

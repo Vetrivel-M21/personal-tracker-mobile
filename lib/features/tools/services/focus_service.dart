@@ -24,12 +24,57 @@ class FocusSessionSummary {
   }
 }
 
+class FocusLogResult {
+  final FocusSessionSummary session;
+  final int totalMinutesThisWeek;
+  final int xpGained;
+  final int? xp;
+  final int? level;
+  final int? xpIntoLevel;
+  final int? xpForNextLevel;
+  final int? oldLevel;
+  final int? newLevel;
+  final String? oldRank;
+  final String? newRank;
+
+  const FocusLogResult({
+    required this.session,
+    required this.totalMinutesThisWeek,
+    required this.xpGained,
+    this.xp,
+    this.level,
+    this.xpIntoLevel,
+    this.xpForNextLevel,
+    this.oldLevel,
+    this.newLevel,
+    this.oldRank,
+    this.newRank,
+  });
+
+  factory FocusLogResult.fromJson(Map<String, dynamic> data) {
+    final sessionData = data['session'] as Map<String, dynamic>? ?? data;
+    return FocusLogResult(
+      session: FocusSessionSummary.fromJson(sessionData),
+      totalMinutesThisWeek: data['total_minutes_this_week'] as int? ?? 0,
+      xpGained: data['xp_gained'] as int? ?? 0,
+      xp: data['xp'] as int?,
+      level: data['level'] as int?,
+      xpIntoLevel: data['xp_into_level'] as int?,
+      xpForNextLevel: data['xp_for_next_level'] as int?,
+      oldLevel: data['old_level'] as int?,
+      newLevel: data['new_level'] as int?,
+      oldRank: data['old_rank'] as String?,
+      newRank: data['new_rank'] as String?,
+    );
+  }
+}
+
 class FocusService {
   final ApiClient apiClient;
 
   FocusService({required this.apiClient});
 
-  Future<FocusSessionSummary> logFocusSession({
+  Future<FocusLogResult> logFocusSession({
     required String sessionType,
     required int durationMinutes,
   }) async {
@@ -42,10 +87,10 @@ class FocusService {
         },
       );
       final data = response.data as Map<String, dynamic>;
-      final sessionData = data['session'] as Map<String, dynamic>? ?? data;
-      return FocusSessionSummary.fromJson(sessionData);
+      return FocusLogResult.fromJson(data);
     } on DioException catch (e) {
-      final message = e.response?.data?['error'] ?? 'Failed to log focus session';
+      final message =
+          e.response?.data?['error'] ?? 'Failed to log focus session';
       throw Exception(message);
     }
   }
@@ -53,12 +98,21 @@ class FocusService {
   Future<List<FocusSessionSummary>> listFocusSessions() async {
     try {
       final response = await apiClient.dio.get('/api/focus-sessions');
-      final list = response.data as List<dynamic>? ?? [];
+      final raw = response.data;
+      final List<dynamic> list;
+      if (raw is Map<String, dynamic>) {
+        list = raw['entries'] as List<dynamic>? ?? const [];
+      } else if (raw is List<dynamic>) {
+        list = raw;
+      } else {
+        list = const [];
+      }
       return list
           .map((e) => FocusSessionSummary.fromJson(e as Map<String, dynamic>))
           .toList();
     } on DioException catch (e) {
-      final message = e.response?.data?['error'] ?? 'Failed to load focus history';
+      final message =
+          e.response?.data?['error'] ?? 'Failed to load focus history';
       throw Exception(message);
     }
   }

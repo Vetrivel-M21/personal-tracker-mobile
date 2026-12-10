@@ -18,6 +18,7 @@ import '../../profile/screens/me_hub_screen.dart';
 import '../../system/models/level_up_event.dart';
 import '../../system/providers/hunter_provider.dart';
 import '../../system/widgets/level_up_overlay.dart';
+import '../../system/widgets/system_feedback_overlay.dart';
 import '../../training/screens/training_hub_screen.dart';
 
 class _NavBarItem {
@@ -135,9 +136,19 @@ class _MainNavShellState extends ConsumerState<MainNavShell> {
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _currentIndex,
+            children: screens,
+          ),
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SystemFeedbackOverlay(),
+          ),
+        ],
       ),
       bottomNavigationBar: _buildDock(competitionEnabled: competitionEnabled),
     );
