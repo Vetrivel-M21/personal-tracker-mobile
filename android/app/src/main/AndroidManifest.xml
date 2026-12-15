@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
     <!-- ARENA CAMERA PERMISSIONS (disabled while FEATURE_COMPETITION=false).
          tools:node="remove" strips CAMERA merged from camera_android_camerax.
          To re-enable Arena, remove the tools:node="remove" lines and uncomment the 3 lines below:

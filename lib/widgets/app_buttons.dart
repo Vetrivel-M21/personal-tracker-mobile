@@ -10,6 +10,7 @@ class PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final Widget? leading;
 
   const PrimaryButton({
     super.key,
@@ -17,6 +18,7 @@ class PrimaryButton extends StatelessWidget {
     this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.leading,
   });
 
   @override
@@ -70,7 +72,10 @@ class PrimaryButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null) ...[
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: AppSpacing.sm),
+                    ] else if (icon != null) ...[
                       Icon(icon, size: 18),
                       const SizedBox(width: AppSpacing.sm),
                     ],
@@ -97,6 +102,7 @@ class SecondaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
+  final Widget? leading;
 
   const SecondaryButton({
     super.key,
@@ -104,6 +110,7 @@ class SecondaryButton extends StatelessWidget {
     this.onPressed,
     this.isLoading = false,
     this.icon,
+    this.leading,
   });
 
   @override
@@ -143,7 +150,10 @@ class SecondaryButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null) ...[
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: AppSpacing.sm),
+                    ] else if (icon != null) ...[
                       Icon(icon, size: 18),
                       const SizedBox(width: AppSpacing.sm),
                     ],

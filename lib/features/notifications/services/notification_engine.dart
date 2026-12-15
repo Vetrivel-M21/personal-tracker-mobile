@@ -309,8 +309,8 @@ class NotificationEngine {
         if (nextMorning != null) {
           await _local.zonedSchedule(
             _idMorningWakeup,
-            'SYSTEM ONLINE',
-            'Good morning, Hunter. Your daily protocols and quests are ready.',
+            '☀️ Good Morning, Hunter',
+            'A fresh day awaits—open your System Window to check today\'s steps, habits, and quest.',
             nextMorning,
             details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -333,8 +333,8 @@ class NotificationEngine {
           if (nextDay != null) {
             await _local.zonedSchedule(
               _idWorkoutBase + wd,
-              'TRAINING SESSION READY',
-              '$label session scheduled today. Complete sets for Strength EXP.',
+              '💪 Time to Train, Hunter',
+              '$label is up today. Even a focused session moves your Strength and EXP forward.',
               nextDay,
               details,
               androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -354,8 +354,8 @@ class NotificationEngine {
         if (nextSweep != null) {
           await _local.zonedSchedule(
             _idHabitSweep,
-            'DAILY PROTOCOLS CHECK',
-            'Log your remaining daily habits and condition before midnight.',
+            '✨ Evening Check-In',
+            'Wind down strong—tap off any remaining habits and log how you feel today.',
             nextSweep,
             details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -373,8 +373,8 @@ class NotificationEngine {
         if (nextStreak != null) {
           await _local.zonedSchedule(
             _idStreakRisk,
-            'SYSTEM STREAK GUARD',
-            'Check your daily protocols to keep your streak unbroken.',
+            '🔥 Keep Your Momentum Alive',
+            'Quick reminder: one small check-in tonight keeps your hard-earned streak going.',
             nextStreak,
             details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

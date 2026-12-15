@@ -26,6 +26,7 @@ import '../../system/screens/hunter_profile_screen.dart';
 import '../../system/screens/hunter_quest_screen.dart';
 import '../../system/widgets/hunter_quest_card.dart';
 import '../../workouts/providers/workouts_provider.dart';
+import '../../activity/widgets/step_summary_card.dart';
 import '../widgets/daily_status_summary_card.dart';
 import '../widgets/discipline_bento_section.dart';
 import '../widgets/next_workout_window.dart';
@@ -287,6 +288,13 @@ class _HomeSystemDashboardBody extends ConsumerWidget {
                           );
                         },
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // 3b. Daily Steps & Active Time (above-the-fold visibility)
+                    const AppStaggeredEntrance(
+                      index: 3,
+                      child: StepSummaryCard(),
                     ),
                     const SizedBox(height: AppSpacing.md),
 

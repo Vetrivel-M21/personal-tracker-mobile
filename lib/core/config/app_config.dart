@@ -11,11 +11,11 @@ class AppConfig {
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
     defaultValue:
-        '91550463965-d7nm88c4spr10u04g0rk601hsmacvi3o.apps.googleusercontent.com',
+        '91550463965-9i2ifkpmp9821jtt8dsjg2l8l78l6h72.apps.googleusercontent.com',
   );
 
   static const String appName = 'E-Ranker';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.0.1';
   static const String clientHeaderValue = 'mobile';
   static const String supportEmail = 'armssinfotect@gmail.com';
 }

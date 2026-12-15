@@ -1,22 +1,26 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
+import '../../../widgets/hud_panel.dart';
 import '../../../widgets/rank_badge.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../navigation/screens/main_nav_shell.dart';
 import '../../notifications/providers/notifications_provider.dart';
+import '../../path/widgets/tier_crest_painter.dart';
 import '../../system/models/hunter_models.dart';
 import '../../system/providers/hunter_provider.dart';
 import '../../system/screens/hunter_quest_screen.dart';
 import '../../workouts/providers/workouts_provider.dart';
 import '../../workouts/screens/log_session_screen.dart';
 import '../services/onboarding_service.dart';
+import '../widgets/onboarding_plan_reveal.dart';
 import 'location_setup_screen.dart';
 
 class AwakeningOnboardingScreen extends ConsumerStatefulWidget {
@@ -276,6 +280,7 @@ class _AwakeningOnboardingScreenState
                       onPressed: _isBusy
                           ? null
                           : () {
+                              HapticFeedback.selectionClick();
                               final prev = _draft.step == 11 && !_draft.hasRedFlags
                                   ? 9
                                   : _draft.step - 1;
@@ -283,28 +288,47 @@ class _AwakeningOnboardingScreenState
                             },
                     )
                   else
-                    const SizedBox(width: 48),
+                    const SizedBox(width: 48, height: 48),
                   Expanded(
-                    child: ClipRRect(
-                      borderRadius: AppSpacing.roundedFull,
-                      child: LinearProgressIndicator(
-                        value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
-                        backgroundColor: AppColors.surface2,
-                        color: AppColors.primary,
-                        minHeight: 5,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'AWAKENING PROTOCOL',
+                              style: AppTypography.hudTag.copyWith(
+                                color: AppColors.primary,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            Text(
+                              '${(_draft.step + 1).toString().padLeft(2, '0')} / 13',
+                              style: AppTypography.hudTag.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: AppSpacing.roundedFull,
+                          child: LinearProgressIndicator(
+                            value: ((_draft.step + 1) / 13).clamp(0.05, 1.0),
+                            backgroundColor: AppColors.surface2,
+                            color: AppColors.primary,
+                            minHeight: 5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Text(
-                    '${(_draft.step + 1).toString().padLeft(2, '0')} / 13',
-                    style: AppTypography.hudTag.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: _SystemWindowFrame(
                   child: SingleChildScrollView(
@@ -312,13 +336,41 @@ class _AwakeningOnboardingScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildStepContent(context),
+                        AnimatedSwitcher(
+                          duration: AppMotion.reduceMotion(context)
+                              ? Duration.zero
+                              : AppMotion.standard,
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: KeyedSubtree(
+                            key: ValueKey<int>(_draft.step),
+                            child: _buildStepContent(context),
+                          ),
+                        ),
                         if (_error != null) ...[
                           const SizedBox(height: AppSpacing.md),
-                          Text(
-                            _error!,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.danger,
+                          HudPanel(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            backgroundColor: AppColors.dangerMuted,
+                            borderColor: AppColors.danger.withValues(alpha: 0.6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: AppColors.danger,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    _error!,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.danger,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -602,28 +654,86 @@ class _AwakeningOnboardingScreenState
       children: [
         const _TypewriterPrompt(text: 'Which days will you train?'),
         const SizedBox(height: AppSpacing.md),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Training Days', style: AppTypography.labelSmall),
+            Text(
+              '${_draft.trainingWeekdays.length} selected (2–6)',
+              style: AppTypography.hudTag.copyWith(color: AppColors.primary),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: List.generate(7, (idx) {
             final wd = idx + 1;
             final selected = _draft.trainingWeekdays.contains(wd);
-            return FilterChip(
-              label: Text(dayLabels[idx]),
-              selected: selected,
-              selectedColor: AppColors.primaryMuted,
-              onSelected: (val) {
+            return InkWell(
+              borderRadius: AppSpacing.roundedMd,
+              onTap: () {
+                HapticFeedback.selectionClick();
                 final next = List<int>.from(_draft.trainingWeekdays);
-                if (val && !next.contains(wd)) {
+                if (!selected) {
                   if (next.length >= 6) return;
                   next.add(wd);
-                } else if (!val && next.contains(wd)) {
+                } else {
                   if (next.length <= 2) return;
                   next.remove(wd);
                 }
                 next.sort();
                 _updateDraft(_draft.copyWith(trainingWeekdays: next));
               },
+              child: AnimatedContainer(
+                duration: AppMotion.reduceMotion(context)
+                    ? Duration.zero
+                    : AppMotion.fast,
+                constraints: const BoxConstraints(
+                  minWidth: 54,
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primaryMuted : AppColors.surface2,
+                  borderRadius: AppSpacing.roundedMd,
+                  border: Border.all(
+                    color: selected ? AppColors.primary : AppColors.border,
+                    width: selected ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      dayLabels[idx].toUpperCase(),
+                      style: AppTypography.labelMedium.copyWith(
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textPrimary,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textMuted.withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           }),
         ),
@@ -858,29 +968,52 @@ class _AwakeningOnboardingScreenState
           text: 'Integrity check: injuries or health issues?',
         ),
         const SizedBox(height: AppSpacing.md),
-        ...lims.map((item) => CheckboxListTile(
-              value: _draft.limitations.contains(item.$1),
-              title: Text(item.$2, style: AppTypography.bodyMedium),
-              activeColor: AppColors.primary,
-              onChanged: (v) {
+        ...lims.map((item) {
+          final checked = _draft.limitations.contains(item.$1);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _SystemCheckTile(
+              label: item.$2,
+              selected: checked,
+              accentColor: AppColors.primary,
+              onTap: () {
+                HapticFeedback.selectionClick();
                 final next = List<String>.from(_draft.limitations);
-                if (v == true && !next.contains(item.$1)) next.add(item.$1);
-                if (v == false) next.remove(item.$1);
+                if (!checked) {
+                  next.add(item.$1);
+                } else {
+                  next.remove(item.$1);
+                }
                 _updateDraft(_draft.copyWith(limitations: next));
               },
-            )),
-        const Divider(),
-        ...flags.map((item) => CheckboxListTile(
-              value: _draft.healthFlags.contains(item.$1),
-              title: Text(item.$2, style: AppTypography.bodyMedium),
-              activeColor: AppColors.primary,
-              onChanged: (v) {
+            ),
+          );
+        }),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Divider(color: AppColors.border),
+        ),
+        ...flags.map((item) {
+          final checked = _draft.healthFlags.contains(item.$1);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: _SystemCheckTile(
+              label: item.$2,
+              selected: checked,
+              accentColor: AppColors.gold,
+              onTap: () {
+                HapticFeedback.selectionClick();
                 final next = List<String>.from(_draft.healthFlags);
-                if (v == true && !next.contains(item.$1)) next.add(item.$1);
-                if (v == false) next.remove(item.$1);
+                if (!checked) {
+                  next.add(item.$1);
+                } else {
+                  next.remove(item.$1);
+                }
                 _updateDraft(_draft.copyWith(healthFlags: next));
               },
-            )),
+            ),
+          );
+        }),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'This only adjusts your plan. It is not medical advice.',
@@ -947,75 +1080,56 @@ class _AwakeningOnboardingScreenState
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _TypewriterPrompt(text: 'Calculating your trials...'),
-          const SizedBox(height: AppSpacing.xl),
-          const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+          HudPanel(
+            useHeroGradient: true,
+            showBrackets: true,
+            bracketColor: AppColors.primary,
+            child: Column(
+              children: [
+                Text(
+                  'SYNTHESIZING TRAINING PROTOCOL',
+                  style: AppTypography.hudTag.copyWith(
+                    color: AppColors.primary,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const _TypewriterPrompt(text: 'Calculating your trials...'),
+                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(
+                    color: AppColors.primary,
+                    strokeWidth: 3,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Calibrating weekly split, recovery cadence, and starting loads.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          TextButton(
+          const SizedBox(height: AppSpacing.md),
+          SecondaryButton(
+            text: 'Tap to retry',
             onPressed: _isBusy ? null : _submitProfileAndGeneratePlan,
-            child: const Text('Tap to retry'),
           ),
         ],
       );
     }
 
-    final plan = _previewPlan!;
-    final firstTrain = plan.days.firstWhere(
-      (d) => !d.isRest,
-      orElse: () => plan.days.first,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(plan.name, style: AppTypography.headingLarge),
-        const SizedBox(height: AppSpacing.xs),
-        if (plan.cautionMessage.isNotEmpty) ...[
-          Text(
-            plan.cautionMessage,
-            style: AppTypography.bodySmall.copyWith(color: AppColors.gold),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        ...plan.days.map((d) => Container(
-              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.surface2,
-                borderRadius: AppSpacing.roundedSm,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Text(
-                d.isRest
-                    ? 'Day ${d.weekday}: ${d.name}'
-                    : 'Day ${d.weekday}: ${d.name} (${d.exerciseNames.join(", ")})',
-                style: AppTypography.bodySmall,
-              ),
-            )),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          'First Trial Preview: ${firstTrain.name}',
-          style: AppTypography.headingSmall,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          plan.disclaimer,
-          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        PrimaryButton(
-          text: 'Accept plan',
-          isLoading: _isBusy,
-          onPressed: _acceptPlanAndContinue,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        SecondaryButton(
-          text: 'Adjust days',
-          onPressed: () => _updateDraft(_draft.copyWith(step: 5)),
-        ),
-      ],
+    return OnboardingPlanReveal(
+      plan: _previewPlan!,
+      sessionMinutes: _draft.sessionMinutes,
+      isBusy: _isBusy,
+      onAcceptPlan: _acceptPlanAndContinue,
+      onAdjustDays: () => _updateDraft(_draft.copyWith(step: 5)),
     );
   }
 
@@ -1026,20 +1140,19 @@ class _AwakeningOnboardingScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Center(
-          child: SizedBox(
-            width: 84,
-            height: 84,
-            child: CustomPaint(painter: _ERankCrestPainter()),
+          child: TierCrestWidget(
+            level: 1,
+            size: 78,
+            isCurrent: true,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
           'DAILY AWAKENING TRIAL ISSUED',
           textAlign: TextAlign.center,
-          style: AppTypography.labelMedium.copyWith(
+          style: AppTypography.hudTag.copyWith(
             color: AppColors.primary,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.0,
+            letterSpacing: 1.3,
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -1050,15 +1163,12 @@ class _AwakeningOnboardingScreenState
         ),
         const SizedBox(height: AppSpacing.md),
         if (quest != null) ...[
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.surface2,
-              borderRadius: AppSpacing.roundedMd,
-              border: Border.all(
-                  color: AppColors.rankViolet.withValues(alpha: 0.5)),
-              boxShadow: [AppColors.earnedGlow(AppColors.rankViolet)],
-            ),
+          HudPanel(
+            useHeroGradient: true,
+            showBrackets: true,
+            bracketColor: AppColors.rankViolet,
+            borderColor: AppColors.rankViolet.withValues(alpha: 0.5),
+            earnedGlowColor: AppColors.rankViolet,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1066,10 +1176,23 @@ class _AwakeningOnboardingScreenState
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     RankBadge(rank: quest.rank, isEarned: true),
-                    Text(
-                      '+${quest.rewardXp} EXP',
-                      style: AppTypography.badge.copyWith(
-                        color: AppColors.gold,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningMuted,
+                        borderRadius: AppSpacing.roundedFull,
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        '+${quest.rewardXp} EXP',
+                        style: AppTypography.badge.copyWith(
+                          color: AppColors.gold,
+                        ),
                       ),
                     ),
                   ],
@@ -1079,20 +1202,39 @@ class _AwakeningOnboardingScreenState
                 const SizedBox(height: AppSpacing.xs),
                 ...quest.items.map(
                   (item) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 5),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        const Icon(
+                          Icons.bolt_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
-                            '• ${item.description}',
-                            style: AppTypography.bodySmall,
+                            item.description,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
-                        Text(
-                          '${item.targetCount} ${item.unit}',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.primary,
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryMuted,
+                            borderRadius: AppSpacing.roundedFull,
+                          ),
+                          child: Text(
+                            '${item.targetCount} ${item.unit}',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -1103,10 +1245,14 @@ class _AwakeningOnboardingScreenState
             ),
           ),
         ] else ...[
-          Text(
-            'Your first daily trial is ready on your Hunter Dashboard.',
-            textAlign: TextAlign.center,
-            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+          HudPanel(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text(
+              'Your first daily trial is ready on your Hunter Dashboard.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMedium
+                  .copyWith(color: AppColors.textSecondary),
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
@@ -1146,7 +1292,8 @@ class _AwakeningOnboardingScreenState
           },
         ),
         const SizedBox(height: AppSpacing.sm),
-        TextButton(
+        SecondaryButton(
+          text: 'Go to Home',
           onPressed: () async {
             await ref.read(authNotifierProvider.notifier).checkAuthStatus();
             if (!mounted) return;
@@ -1155,7 +1302,6 @@ class _AwakeningOnboardingScreenState
               (_) => false,
             );
           },
-          child: const Text('Go to Home'),
         ),
       ],
     );
@@ -1168,88 +1314,14 @@ class _SystemWindowFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _CornerBracketPainter(),
-      child: Material(
-        color: AppColors.surface1,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppSpacing.roundedMd,
-          side: const BorderSide(color: AppColors.borderStrong),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
+    return HudPanel(
+      padding: EdgeInsets.zero,
+      showBrackets: true,
+      bracketColor: AppColors.primary,
+      borderColor: AppColors.borderStrong,
+      child: child,
     );
   }
-}
-
-class _CornerBracketPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    const len = 14.0;
-    // Top-left
-    canvas.drawLine(Offset.zero, const Offset(len, 0), paint);
-    canvas.drawLine(Offset.zero, const Offset(0, len), paint);
-    // Top-right
-    canvas.drawLine(Offset(size.width, 0), Offset(size.width - len, 0), paint);
-    canvas.drawLine(Offset(size.width, 0), Offset(size.width, len), paint);
-    // Bottom-left
-    canvas.drawLine(Offset(0, size.height), Offset(len, size.height), paint);
-    canvas.drawLine(Offset(0, size.height), Offset(0, size.height - len), paint);
-    // Bottom-right
-    canvas.drawLine(
-        Offset(size.width, size.height), Offset(size.width - len, size.height), paint);
-    canvas.drawLine(
-        Offset(size.width, size.height), Offset(size.width, size.height - len), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _ERankCrestPainter extends CustomPainter {
-  const _ERankCrestPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width * 0.42;
-    final fill = Paint()
-      ..color = AppColors.primaryMuted
-      ..style = PaintingStyle.fill;
-    final stroke = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..moveTo(center.dx, center.dy - radius)
-      ..lineTo(center.dx + radius, center.dy - radius * 0.3)
-      ..lineTo(center.dx + radius * 0.75, center.dy + radius * 0.7)
-      ..lineTo(center.dx, center.dy + radius)
-      ..lineTo(center.dx - radius * 0.75, center.dy + radius * 0.7)
-      ..lineTo(center.dx - radius, center.dy - radius * 0.3)
-      ..close();
-
-    canvas.drawPath(path, fill);
-    canvas.drawPath(path, stroke);
-
-    final tp = TextPainter(
-      text: TextSpan(
-        text: 'E',
-        style: AppTypography.displayMedium.copyWith(color: AppColors.primary),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _TypewriterPrompt extends StatefulWidget {
@@ -1338,22 +1410,140 @@ class _ChoiceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
-          backgroundColor: selected ? AppColors.primaryMuted : AppColors.surface2,
-          side: BorderSide(
-            color: selected ? AppColors.primary : AppColors.border,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppSpacing.roundedMd,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: AnimatedContainer(
+            duration: AppMotion.reduceMotion(context)
+                ? Duration.zero
+                : AppMotion.fast,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primaryMuted : AppColors.surface2,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(
+                color: selected ? AppColors.primary : AppColors.border,
+                width: selected ? 1.5 : 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected) ...[
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 15,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color:
+                          selected ? AppColors.primary : AppColors.textPrimary,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          shape: RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
         ),
-        onPressed: onTap,
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: AppTypography.bodyMedium.copyWith(
-            color: selected ? AppColors.primary : AppColors.textPrimary,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+  }
+}
+
+class _SystemCheckTile extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _SystemCheckTile({
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppSpacing.roundedMd,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: AppMotion.reduceMotion(context)
+                ? Duration.zero
+                : AppMotion.fast,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: selected
+                  ? accentColor.withValues(alpha: 0.12)
+                  : AppColors.surface2,
+              borderRadius: AppSpacing.roundedMd,
+              border: Border.all(
+                color: selected ? accentColor : AppColors.border,
+                width: selected ? 1.5 : 1.0,
+              ),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: AppMotion.reduceMotion(context)
+                      ? Duration.zero
+                      : AppMotion.fast,
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: selected ? accentColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: selected ? accentColor : AppColors.borderStrong,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: AppColors.bgMain,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color:
+                          selected ? AppColors.textPrimary : AppColors.textSecondary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
