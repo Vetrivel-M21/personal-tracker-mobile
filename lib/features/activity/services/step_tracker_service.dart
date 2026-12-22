@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -85,10 +87,16 @@ StepBaselineState computeNextStepBaseline({
 
 class StepTrackerService {
   static const _storageKey = 'activity_step_baseline_v1';
+  static const MethodChannel _nativeChannel = MethodChannel(
+    'com.aura.tracker.personal_tracker_mobile/step_counter',
+  );
+
   final FlutterSecureStorage _storage;
 
   StepTrackerService({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
+
+  static bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
   static String localDateKey([DateTime? dt]) {
     final now = dt ?? DateTime.now();
@@ -123,19 +131,87 @@ class StepTrackerService {
     return Pedometer.stepCountStream;
   }
 
+  /// Schedules the 15-minute native WorkManager snapshot job and reads an initial snapshot.
+  Future<StepBaselineState?> scheduleNativeWorker() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _nativeChannel.invokeMapMethod<String, dynamic>(
+        'scheduleWorker',
+      );
+      if (raw == null) return null;
+      return StepBaselineState.fromJson(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Captures an immediate snapshot from Android's hardware TYPE_STEP_COUNTER.
+  Future<StepBaselineState?> captureNativeSnapshot() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _nativeChannel.invokeMapMethod<String, dynamic>(
+        'captureSnapshot',
+      );
+      if (raw == null) return null;
+      return StepBaselineState.fromJson(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Atomically records a raw boot step reading in the native SharedPreferences store.
+  Future<StepBaselineState?> recordRawBootStepsNative(int rawSteps) async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _nativeChannel.invokeMapMethod<String, dynamic>(
+        'recordRawBootSteps',
+        {'rawSteps': rawSteps},
+      );
+      if (raw == null) return null;
+      return StepBaselineState.fromJson(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<StepBaselineState?> loadBaseline() async {
+    if (_isAndroid) {
+      try {
+        final raw = await _nativeChannel.invokeMapMethod<String, dynamic>(
+          'loadBaseline',
+        );
+        if (raw != null) {
+          return StepBaselineState.fromJson(raw);
+        }
+      } catch (_) {}
+    }
+
     try {
       final raw = await _storage.read(key: _storageKey);
       if (raw == null || raw.isEmpty) return null;
-      return StepBaselineState.fromJson(
+      final parsed = StepBaselineState.fromJson(
         jsonDecode(raw) as Map<String, dynamic>,
       );
+      if (_isAndroid) {
+        await saveBaseline(parsed);
+      }
+      return parsed;
     } catch (_) {
       return null;
     }
   }
 
   Future<void> saveBaseline(StepBaselineState state) async {
+    if (_isAndroid) {
+      try {
+        await _nativeChannel.invokeMapMethod<String, dynamic>(
+          'saveBaseline',
+          state.toJson(),
+        );
+        return;
+      } catch (_) {}
+    }
+
     try {
       await _storage.write(
         key: _storageKey,
@@ -144,4 +220,3 @@ class StepTrackerService {
     } catch (_) {}
   }
 }
-

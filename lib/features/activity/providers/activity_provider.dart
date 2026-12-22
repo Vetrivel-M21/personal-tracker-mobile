@@ -71,6 +71,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
   final StepTrackerService tracker;
 
   StreamSubscription<dynamic>? _stepSub;
+  Future<void> _eventQueue = Future<void>.value();
   DateTime? _lastEventAt;
   int _lastSyncedSteps = -1;
   int _lastSyncedMinutes = -1;
@@ -97,7 +98,14 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     final granted = await tracker.hasPermission();
     final todayKey = StepTrackerService.localDateKey();
-    final baseline = await tracker.loadBaseline();
+    StepBaselineState? baseline;
+    if (granted) {
+      baseline = await tracker.scheduleNativeWorker() ??
+          await tracker.captureNativeSnapshot() ??
+          await tracker.loadBaseline();
+    } else {
+      baseline = await tracker.loadBaseline();
+    }
 
     DailyActivityModel today = state.today.copyWith(date: todayKey);
     ActivitySummaryModel summary = state.summary;
@@ -141,6 +149,53 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
 
     if (granted) {
       _startStepStream();
+      if (baseline != null &&
+          baseline.date == todayKey &&
+          baseline.todaySteps > _lastSyncedSteps &&
+          baseline.todaySteps > 0) {
+        await syncToday();
+      }
+    }
+  }
+
+  /// Called when the app returns to foreground so background/closed steps appear immediately.
+  Future<void> onAppResumed() async {
+    if (!_initialized) {
+      await initialize();
+      return;
+    }
+    final granted = await tracker.hasPermission();
+    if (!granted) return;
+
+    final todayKey = StepTrackerService.localDateKey();
+    final snap = await tracker.captureNativeSnapshot();
+    if (snap != null && snap.date == todayKey) {
+      final mergedSteps =
+          snap.todaySteps > state.today.steps ? snap.todaySteps : state.today.steps;
+      final mergedMin = snap.activeMinutes > state.today.activeMinutes
+          ? snap.activeMinutes
+          : state.today.activeMinutes;
+      state = state.copyWith(
+        hasPermission: true,
+        today: state.today.copyWith(
+          date: todayKey,
+          steps: mergedSteps,
+          activeMinutes: mergedMin,
+        ),
+      );
+      if (mergedSteps > _lastSyncedSteps || mergedMin > _lastSyncedMinutes) {
+        await syncToday();
+      }
+    }
+    _startStepStream();
+  }
+
+  /// Flushes any unsynced steps to the backend when the app is backgrounded or closed.
+  Future<void> flushPendingSync() async {
+    if (!state.hasPermission || state.isSyncing) return;
+    if (state.today.steps > _lastSyncedSteps ||
+        state.today.activeMinutes > _lastSyncedMinutes) {
+      await syncToday();
     }
   }
 
@@ -148,6 +203,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     final granted = await tracker.requestPermission();
     state = state.copyWith(hasPermission: granted);
     if (granted) {
+      await tracker.scheduleNativeWorker();
       _startStepStream();
     }
     return granted;
@@ -161,49 +217,56 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     }
 
     _stepSub = tracker.stepCountStream().listen(
-      (event) async {
-        final now = DateTime.now();
-        final todayKey = StepTrackerService.localDateKey(now);
-        final prev = await tracker.loadBaseline();
-        final elapsed = _lastEventAt == null
-            ? 0
-            : now.difference(_lastEventAt!).inSeconds;
-        _lastEventAt = now;
-
-        final next = computeNextStepBaseline(
-          todayKey: todayKey,
-          previous: prev,
-          currentRawBootSteps: event.steps,
-          elapsedSecondsSinceLastEvent: elapsed,
-        );
-        await tracker.saveBaseline(next);
-
-        final mergedSteps =
-            next.todaySteps > state.today.steps ? next.todaySteps : state.today.steps;
-        final mergedMinutes = next.activeMinutes > state.today.activeMinutes
-            ? next.activeMinutes
-            : state.today.activeMinutes;
-
-        state = state.copyWith(
-          sensorAvailable: true,
-          today: state.today.copyWith(
-            date: todayKey,
-            steps: mergedSteps,
-            activeMinutes: mergedMinutes,
-            source: 'sensor',
-          ),
-        );
-
-        if ((mergedSteps - _lastSyncedSteps).abs() >= 100 ||
-            (mergedMinutes - _lastSyncedMinutes).abs() >= 2) {
-          await syncToday();
-        }
+      (event) {
+        _eventQueue = _eventQueue.then((_) => _processStepEvent(event.steps));
       },
       onError: (_) {
         state = state.copyWith(sensorAvailable: false);
       },
       cancelOnError: false,
     );
+  }
+
+  Future<void> _processStepEvent(int rawBootSteps) async {
+    final now = DateTime.now();
+    final todayKey = StepTrackerService.localDateKey(now);
+
+    StepBaselineState? next = await tracker.recordRawBootStepsNative(rawBootSteps);
+    if (next == null) {
+      final prev = await tracker.loadBaseline();
+      final elapsed = _lastEventAt == null
+          ? 0
+          : now.difference(_lastEventAt!).inSeconds;
+      next = computeNextStepBaseline(
+        todayKey: todayKey,
+        previous: prev,
+        currentRawBootSteps: rawBootSteps,
+        elapsedSecondsSinceLastEvent: elapsed,
+      );
+      await tracker.saveBaseline(next);
+    }
+    _lastEventAt = now;
+
+    final mergedSteps =
+        next.todaySteps > state.today.steps ? next.todaySteps : state.today.steps;
+    final mergedMinutes = next.activeMinutes > state.today.activeMinutes
+        ? next.activeMinutes
+        : state.today.activeMinutes;
+
+    state = state.copyWith(
+      sensorAvailable: true,
+      today: state.today.copyWith(
+        date: todayKey,
+        steps: mergedSteps,
+        activeMinutes: mergedMinutes,
+        source: 'sensor',
+      ),
+    );
+
+    if ((mergedSteps - _lastSyncedSteps).abs() >= 25 ||
+        (mergedMinutes - _lastSyncedMinutes).abs() >= 1) {
+      await syncToday();
+    }
   }
 
   Future<void> syncToday({

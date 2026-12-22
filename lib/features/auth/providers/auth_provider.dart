@@ -203,24 +203,38 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState.loading();
     lastErrorCode = null;
     try {
-      final googleSignIn = GoogleSignIn(
-        scopes: const ['email', 'profile'],
-        serverClientId: AppConfig.googleServerClientId,
-      );
-      final account = await googleSignIn.signIn();
+      GoogleSignInAccount? account;
+      try {
+        final googleSignIn = GoogleSignIn(
+          scopes: const ['email', 'profile'],
+          serverClientId: AppConfig.googleServerClientId,
+        );
+        account = await googleSignIn.signIn();
+      } catch (_) {
+        // Fallback without serverClientId (uses Android OAuth client + accessToken,
+        // avoiding ApiException: 10 when Play Services rejects serverClientId).
+        final fallbackSignIn = GoogleSignIn(
+          scopes: const ['email', 'profile'],
+        );
+        account = await fallbackSignIn.signIn();
+      }
+
       if (account == null) {
         state = const AuthState.unauthenticated();
         return false;
       }
+
       final auth = await account.authentication;
-      final idToken = auth.idToken;
-      if (idToken == null || idToken.isEmpty) {
+      final idToken = auth.idToken ?? '';
+      final accessToken = auth.accessToken ?? '';
+      final credential = idToken.isNotEmpty ? idToken : accessToken;
+      if (credential.isEmpty) {
         state = const AuthState.error(
-          'Google Sign-In did not return an ID token. Configure a Web OAuth Client ID for GOOGLE_SERVER_CLIENT_ID.',
+          'Google Sign-In did not return a credential. Verify SHA-1 in Google Cloud.',
         );
         return false;
       }
-      return await loginWithGoogle(idToken);
+      return await loginWithGoogle(credential);
     } catch (e) {
       state = AuthState.error('Google Sign-In failed: $e');
       return false;

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../data/services/analytics_service.dart';
@@ -92,6 +93,50 @@ class ShareCardService {
       } catch (_) {
         return false;
       }
+    }
+  }
+
+  /// Shares an app invite with the bundled banner image, description, and Play Store link.
+  static Future<void> shareInviteWithBanner({
+    required String text,
+    required AnalyticsService analytics,
+    String platform = 'invite_banner_sheet',
+  }) async {
+    try {
+      final byteData = await rootBundle.load('assets/images/invite_banner.png');
+      final bytes = byteData.buffer.asUint8List();
+
+      if (kIsWeb) {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile.fromData(
+                bytes,
+                mimeType: 'image/png',
+                name: 'e_ranker_invite.png',
+              ),
+            ],
+            text: text,
+            subject: 'Join me on E-Ranker',
+          ),
+        );
+      } else {
+        final tempDir = await getTemporaryDirectory();
+        final file = File('${tempDir.path}/e_ranker_invite.png');
+        await file.writeAsBytes(bytes, flush: true);
+
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'image/png')],
+            text: text,
+            subject: 'Join me on E-Ranker',
+          ),
+        );
+      }
+      await analytics.trackEvent('share_tapped', {'platform': platform});
+    } catch (e) {
+      debugPrint('[ShareCardService] Banner invite failed, falling back to text: $e');
+      await shareText(text: text, analytics: analytics, platform: platform);
     }
   }
 

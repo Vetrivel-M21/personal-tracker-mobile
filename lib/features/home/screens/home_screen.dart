@@ -21,6 +21,7 @@ import '../../habits/screens/habits_screen.dart';
 import '../../path/models/ascension_models.dart';
 import '../../path/screens/ascension_path_screen.dart';
 import '../../path/widgets/tier_crest_painter.dart';
+import '../../sharing/screens/invite_stats_screen.dart';
 import '../../system/providers/hunter_provider.dart';
 import '../../system/screens/hunter_profile_screen.dart';
 import '../../system/screens/hunter_quest_screen.dart';
@@ -379,6 +380,68 @@ class _HomeSystemDashboardBody extends ConsumerWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+
+                    // 10. Invite Allies & Friends (bottom of Home, non-intrusive)
+                    AppStaggeredEntrance(
+                      index: 9,
+                      child: AppPressable(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const InviteStatsScreen(),
+                            ),
+                          );
+                        },
+                        child: HudPanel(
+                          borderColor: AppColors.primary.withValues(alpha: 0.3),
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryMuted,
+                                  borderRadius: AppSpacing.roundedSm,
+                                ),
+                                child: const Icon(
+                                  AppIcons.share,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'INVITE ALLIES TO E-RANKER',
+                                      style: AppTypography.hudTag.copyWith(
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Share your referral card & compete with friends',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                AppIcons.chevronRight,
+                                color: AppColors.textSecondary,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],

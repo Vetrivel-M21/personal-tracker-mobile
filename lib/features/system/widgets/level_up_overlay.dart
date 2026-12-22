@@ -7,6 +7,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../../../widgets/hud_panel.dart';
 import '../../../widgets/rank_badge.dart';
+import '../../sharing/screens/invite_stats_screen.dart';
 import '../models/level_up_event.dart';
 
 class LevelUpOverlay extends StatefulWidget {
@@ -328,6 +329,21 @@ class _LevelUpOverlayState extends State<LevelUpOverlay>
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       widget.onContinue();
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SecondaryButton(
+                    text: 'INVITE & SHARE RANK',
+                    icon: Icons.share_rounded,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      final nav = Navigator.of(context);
+                      widget.onContinue();
+                      nav.push(
+                        MaterialPageRoute(
+                          builder: (_) => const InviteStatsScreen(),
+                        ),
+                      );
                     },
                   ),
                 ],

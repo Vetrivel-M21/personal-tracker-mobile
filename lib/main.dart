@@ -3,8 +3,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/feature_flags_provider.dart';
+import 'core/services/play_update_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/activity/providers/activity_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/navigation/screens/main_nav_shell.dart';
@@ -32,14 +34,36 @@ class AuraApp extends ConsumerStatefulWidget {
   ConsumerState<AuraApp> createState() => _AuraAppState();
 }
 
-class _AuraAppState extends ConsumerState<AuraApp> {
+class _AuraAppState extends ConsumerState<AuraApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(notificationsNotifierProvider.notifier).requestPermissions();
+      PlayUpdateService.checkForUpdate();
+      if (ref.read(authNotifierProvider).isAuthenticated) {
+        ref.read(activityNotifierProvider.notifier).initialize();
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!ref.read(authNotifierProvider).isAuthenticated) return;
+    if (state == AppLifecycleState.resumed) {
+      ref.read(activityNotifierProvider.notifier).onAppResumed();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      ref.read(activityNotifierProvider.notifier).flushPendingSync();
+    }
   }
 
   @override
@@ -48,6 +72,7 @@ class _AuraAppState extends ConsumerState<AuraApp> {
     ref.listen<AuthState>(authNotifierProvider, (prev, next) {
       if (next.isAuthenticated && !(prev?.isAuthenticated ?? false)) {
         ref.read(notificationsNotifierProvider.notifier).syncAfterLogin();
+        ref.read(activityNotifierProvider.notifier).initialize();
       } else if (!next.isAuthenticated && (prev?.isAuthenticated ?? false)) {
         ref.read(notificationsNotifierProvider.notifier).onLogout();
       }

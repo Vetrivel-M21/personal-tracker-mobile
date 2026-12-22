@@ -54,7 +54,7 @@ class _InviteStatsScreenState extends ConsumerState<InviteStatsScreen> {
       displayName: displayName,
       area: area,
     );
-    await ShareCardService.shareText(
+    await ShareCardService.shareInviteWithBanner(
       text: message,
       analytics: analytics,
       platform: 'whatsapp_or_sheet',
