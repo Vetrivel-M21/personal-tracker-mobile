@@ -204,19 +204,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
     lastErrorCode = null;
     try {
       GoogleSignInAccount? account;
-      try {
+      const serverCid = AppConfig.googleServerClientId;
+      if (serverCid.isNotEmpty) {
+        try {
+          final googleSignIn = GoogleSignIn(
+            scopes: const ['email', 'profile'],
+            serverClientId: serverCid,
+          );
+          account = await googleSignIn.signIn();
+        } catch (_) {
+          // Fallback without serverClientId (uses Android OAuth client + accessToken,
+          // avoiding ApiException: 10 when Play Services rejects serverClientId).
+          final fallbackSignIn = GoogleSignIn(
+            scopes: const ['email', 'profile'],
+          );
+          account = await fallbackSignIn.signIn();
+        }
+      } else {
         final googleSignIn = GoogleSignIn(
           scopes: const ['email', 'profile'],
-          serverClientId: AppConfig.googleServerClientId,
         );
         account = await googleSignIn.signIn();
-      } catch (_) {
-        // Fallback without serverClientId (uses Android OAuth client + accessToken,
-        // avoiding ApiException: 10 when Play Services rejects serverClientId).
-        final fallbackSignIn = GoogleSignIn(
-          scopes: const ['email', 'profile'],
-        );
-        account = await fallbackSignIn.signIn();
       }
 
       if (account == null) {

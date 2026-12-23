@@ -8,14 +8,18 @@ class AppConfig {
     defaultValue: 'https://aurafits.arminfo.in',
   );
 
+  // Android ("installed") OAuth 2.0 Client ID from project e-ranker-518604.
+  static const String googleAndroidClientId =
+      '431020467300-asf3kqlv2ci957dv5vs5lq2t8emg8df3.apps.googleusercontent.com';
+
+  // Optional Web OAuth 2.0 Client ID (required only when requesting an ID token via serverClientId).
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue:
-        '91550463965-9i2ifkpmp9821jtt8dsjg2l8l78l6h72.apps.googleusercontent.com',
+    defaultValue: '',
   );
 
   static const String appName = 'E-Ranker';
-  static const String appVersion = '1.0.1';
+  static const String appVersion = '1.0.2';
   static const String clientHeaderValue = 'mobile';
   static const String supportEmail = 'armssinfotect@gmail.com';
 }

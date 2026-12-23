@@ -1,0 +1,10 @@
+{
+  "installed": {
+    "client_id": "431020467300-asf3kqlv2ci957dv5vs5lq2t8emg8df3.apps.googleusercontent.com",
+    "project_id": "e-ranker-518604",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs"
+  }
+}
+
