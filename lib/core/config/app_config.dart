@@ -19,7 +19,7 @@ class AppConfig {
   );
 
   static const String appName = 'E-Ranker';
-  static const String appVersion = '1.0.2';
+  static const String appVersion = '1.0.4';
   static const String clientHeaderValue = 'mobile';
   static const String supportEmail = 'armssinfotect@gmail.com';
 }

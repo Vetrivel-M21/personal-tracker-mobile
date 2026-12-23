@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_buttons.dart';
 import '../providers/auth_provider.dart';
+import 'verify_email_screen.dart';
 
 class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
@@ -17,103 +16,132 @@ class SignupScreen extends ConsumerStatefulWidget {
 
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
+  final _displayNameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _dobController = TextEditingController();
+  final _referralController = TextEditingController();
 
-  bool _codeSent = false;
-  bool _isSending = false;
-  String? _emailHint;
-  Timer? _cooldownTimer;
-  int _cooldownSeconds = 0;
+  bool _obscurePassword = true;
+  DateTime? _selectedDob;
 
   @override
   void dispose() {
-    _cooldownTimer?.cancel();
+    _usernameController.dispose();
+    _displayNameController.dispose();
     _emailController.dispose();
-    _codeController.dispose();
+    _passwordController.dispose();
+    _dobController.dispose();
+    _referralController.dispose();
     super.dispose();
   }
 
-  void _startCooldown([int seconds = 60]) {
-    _cooldownTimer?.cancel();
-    setState(() => _cooldownSeconds = seconds);
-    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_cooldownSeconds <= 1) {
-        timer.cancel();
-        setState(() => _cooldownSeconds = 0);
-      } else {
-        setState(() => _cooldownSeconds--);
-      }
-    });
-  }
-
-  Future<void> _sendCode() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-
-    setState(() => _isSending = true);
-    final email = _emailController.text.trim();
-    final hint =
-        await ref.read(authNotifierProvider.notifier).requestEmailLoginOtp(email);
-    if (!mounted) return;
-    setState(() => _isSending = false);
-
-    if (hint != null) {
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final initial = _selectedDob ?? DateTime(now.year - 20, 1, 1);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1920, 1, 1),
+      lastDate: DateTime(now.year - 13, now.month, now.day),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColors.primary,
+              onPrimary: AppColors.onPrimary,
+              surface: AppColors.surface2,
+              onSurface: AppColors.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
       setState(() {
-        _codeSent = true;
-        _emailHint = hint;
+        _selectedDob = picked;
+        final mm = picked.month.toString().padLeft(2, '0');
+        final dd = picked.day.toString().padLeft(2, '0');
+        _dobController.text = '${picked.year}-$mm-$dd';
       });
-      _startCooldown();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('6-digit verification code sent to $hint'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } else {
-      final err =
-          ref.read(authNotifierProvider).errorMessage ?? 'Could not send code';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err), backgroundColor: AppColors.danger),
-      );
     }
   }
 
-  Future<void> _verifyAndRegister() async {
+  Future<void> _handleSignup() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
-    final success =
-        await ref.read(authNotifierProvider.notifier).verifyEmailLoginOtp(
-              email: _emailController.text.trim(),
-              code: _codeController.text.trim(),
-            );
+    final username = _usernameController.text.trim();
+    final rawDisplay = _displayNameController.text.trim();
+    final displayName = rawDisplay.isNotEmpty ? rawDisplay : username;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final dob = _dobController.text.trim();
+    final referral = _referralController.text.trim();
+
+    final res = await ref.read(authNotifierProvider.notifier).signup(
+          username: username,
+          password: password,
+          displayName: displayName,
+          email: email,
+          dateOfBirth: dob,
+          referralCode: referral.isNotEmpty ? referral : null,
+        );
 
     if (!mounted) return;
-    if (success) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } else {
-      final err = ref.read(authNotifierProvider).errorMessage ?? 'Invalid code';
+    if (res == null) {
+      final err = ref.read(authNotifierProvider).errorMessage ??
+          'Could not create account. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err), backgroundColor: AppColors.danger),
       );
+      return;
+    }
+
+    final pending = res['pending_verification'] == true;
+    final emailHint = res['email_hint'] as String?;
+    if (pending) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailScreen(
+            username: username,
+            emailHint: emailHint ?? email,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final loggedIn = await ref
+        .read(authNotifierProvider.notifier)
+        .login(username, password);
+    if (!mounted) return;
+    if (loggedIn) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account created! Please sign in.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.of(context).pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isVerifying =
+    final isLoading =
         ref.watch(authNotifierProvider).status == AuthStatus.loading;
 
     return Scaffold(
       backgroundColor: AppColors.bgMain,
       appBar: AppBar(
         backgroundColor: AppColors.bgMain,
-        title: Text('Register with Email', style: AppTypography.headingMedium),
+        title: Text('Create Account', style: AppTypography.headingMedium),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -124,14 +152,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  _codeSent ? 'Verify your email' : 'Create your Hunter account',
+                  'Join E-Ranker',
                   style: AppTypography.displayMedium,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  _codeSent
-                      ? 'Enter the 6-digit OTP sent to ${_emailHint ?? _emailController.text.trim()} to complete registration.'
-                      : 'Enter your email address. We will send a 6-digit OTP to verify and create your account.',
+                  'Create your account with username, email, and password.',
                   style: AppTypography.bodyMedium
                       .copyWith(color: AppColors.textSecondary),
                 ),
@@ -147,16 +173,35 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextFormField(
+                        controller: _usernameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          hintText: 'e.g. hunter_alex',
+                          prefixIcon:
+                              Icon(Icons.alternate_email_rounded, size: 20),
+                        ),
+                        validator: (v) {
+                          final trimmed = v?.trim() ?? '';
+                          if (trimmed.length < 3) {
+                            return 'Username must be at least 3 characters';
+                          }
+                          if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(trimmed)) {
+                            return 'Use only letters, numbers, and underscores';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
                         controller: _emailController,
-                        enabled: !_codeSent,
                         keyboardType: TextInputType.emailAddress,
-                        textInputAction: _codeSent
-                            ? TextInputAction.next
-                            : TextInputAction.done,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Email Address',
                           hintText: 'you@example.com',
-                          prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                          prefixIcon:
+                              Icon(Icons.mail_outline_rounded, size: 20),
                         ),
                         validator: (v) {
                           final trimmed = v?.trim() ?? '';
@@ -168,69 +213,82 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           return null;
                         },
                       ),
-                      if (_codeSent) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        TextFormField(
-                          controller: _codeController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          maxLength: 6,
-                          textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: '6-Digit OTP Code',
-                            hintText: '000000',
-                            counterText: '',
-                            prefixIcon: Icon(Icons.pin_outlined, size: 20),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          hintText: 'At least 6 characters',
+                          prefixIcon:
+                              const Icon(Icons.lock_outline_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 20,
+                            ),
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
                           ),
-                          validator: (v) => (v == null || v.trim().length != 6)
-                              ? 'Enter 6-digit OTP code'
-                              : null,
-                          onFieldSubmitted: (_) => _verifyAndRegister(),
                         ),
-                      ],
+                        validator: (v) {
+                          if (v == null || v.length < 6) {
+                            return 'Password must be at least 6 characters';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _displayNameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Display Name (Optional)',
+                          hintText: 'Defaults to your username',
+                          prefixIcon: Icon(Icons.badge_outlined, size: 20),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _dobController,
+                        readOnly: true,
+                        onTap: _pickDateOfBirth,
+                        decoration: const InputDecoration(
+                          labelText: 'Date of Birth',
+                          hintText: 'YYYY-MM-DD',
+                          prefixIcon: Icon(Icons.cake_outlined, size: 20),
+                          suffixIcon:
+                              Icon(Icons.calendar_today_outlined, size: 18),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Select your date of birth'
+                            : null,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _referralController,
+                        textCapitalization: TextCapitalization.characters,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Referral Code (Optional)',
+                          hintText: 'Enter invite code if you have one',
+                          prefixIcon:
+                              Icon(Icons.card_giftcard_outlined, size: 20),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 PrimaryButton(
-                  text: _codeSent ? 'Verify & Create Account' : 'Send OTP Code',
-                  icon: Icons.arrow_forward_rounded,
-                  isLoading: _isSending || isVerifying,
-                  onPressed: _codeSent ? _verifyAndRegister : _sendCode,
+                  text: 'CREATE ACCOUNT',
+                  icon: Icons.person_add_alt_1_rounded,
+                  isLoading: isLoading,
+                  onPressed: _handleSignup,
                 ),
-                if (_codeSent) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: _isSending
-                            ? null
-                            : () {
-                                _cooldownTimer?.cancel();
-                                _codeController.clear();
-                                setState(() {
-                                  _codeSent = false;
-                                  _cooldownSeconds = 0;
-                                });
-                              },
-                        child: const Text('Change email'),
-                      ),
-                      TextButton(
-                        onPressed: (_isSending || _cooldownSeconds > 0)
-                            ? null
-                            : _sendCode,
-                        child: Text(
-                          _cooldownSeconds > 0
-                              ? 'Resend in ${_cooldownSeconds}s'
-                              : 'Resend OTP',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),

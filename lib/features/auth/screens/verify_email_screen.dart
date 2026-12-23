@@ -70,7 +70,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Email verified! Welcome to Aura.'),
+            content: Text('Email verified! Welcome to E-Ranker.'),
             backgroundColor: AppColors.success,
           ),
         );
